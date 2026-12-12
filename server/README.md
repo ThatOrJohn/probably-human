@@ -26,10 +26,31 @@ Run `node tests/office.mjs` while both services are up. The [smoke test](../test
 - The [case endpoint](../app/api/cases/route.ts) checks a per-tab secret and saves commands before publishing events. The test replays one hurry command and checks that only one slip is recorded. Refresh a browser tab during review to check restoration. The case expires after 24 hours and daily cleanup at 05:00 UTC removes expired records.
 - The [clerk](clerk.ts) uses an [Inngest experiment](https://www.inngest.com/docs/agent-evals/experiments) and submits a binary fidelity score with the selected experiment reference. Without a model, the separate template-check experiment only exercises the SDK. For AI runs set `OLLAMA_MODEL` to an installed local model, start Ollama on port 11434 and restart Next.js. Inspect the paperwork for the variant and submission result. Provider failures use a template and skip scoring. Inspect the Inngest dashboard separately to verify attribution.
 
-This is a local prototype. Do not expose the development server publicly. Before deploying, configure hosted credentials, rate limits, provider budgets and a durable event relay for abandoned requests. The current handoff retries on the next client request. Restarting the in-memory Inngest dev server loses pending runs.
+Keep the development server private. Production uses Inngest Cloud with the template clerk. Before enabling paid inference, configure a provider budget. A durable relay for abandoned requests remains open. The current handoff retries on the next client request. Restarting the in-memory Inngest dev server loses pending runs.
 
 ## Local verification on December 12, 2026
 
 Tested with Node 24.13.1, PostgreSQL 14.18, Inngest SDK 4.27.0 and Dev Server 1.53.0. The integration test reached both verified and withdrawn states with Open-Meteo available. A 375px Chromium run restored seven hurry slips after refresh. With Ollama running and `OLLAMA_MODEL=qwen2.5:0.5b`, run `node --env-file=.env.local tests/model.mjs` to check both prompts against the same evidence. Both returned the expected pigeon, count and verdict in the structured output test. Run `npm test` to check rejection of inaccurate entries.
 
 The local dashboard shows workflow traces. Its [Experiments](http://127.0.0.1:8288/ai/experiments) and [Scores](http://127.0.0.1:8288/ai/scores) pages say that results require Inngest Cloud. Local score submission alone does not verify hosted attribution.
+
+## Inspection checks
+
+Run the following from the repository root with the local servers running. Each linked day is the corresponding [course](https://github.com/inngest/12-days-of-workflows) exercise. The results below were observed locally on December 12, 2026.
+
+| Day | Implementation and reproduction | Observation |
+| --- | --- | --- |
+| [6](https://github.com/inngest/12-days-of-workflows/tree/main/days/06-one-user-per-lane) | [Inspection worker](inspections.ts) uses case ID as its concurrency key. Run `node tests/office.mjs` and compare the inspect runs for the two cases. | Both files progressed independently. Inngest limits active inspection steps to one per case. |
+| [7](https://github.com/inngest/12-days-of-workflows/tree/main/days/07-respect-rate-limits) | [Weather desk](functions.ts) permits one new start per two seconds plus one burst slot. Run `node tests/weather.mjs` for four requests across three towns. | Worker starts at 0, 442, 2092 and 4037 ms. These are job starts, including possible cache hits. |
+| [8](https://github.com/inngest/12-days-of-workflows/tree/main/days/08-wait-for-quiet) | [Expedite](inspections.ts) waits two quiet seconds, bounded by six seconds. Run `node tests/office.mjs`. | Seven distinct slips and a duplicate request produced seven recorded presses and one priority review. |
+| [9](https://github.com/inngest/12-days-of-workflows/tree/main/days/09-send-to-everyone) | [Dispatch](functions.ts) sends four individually identified jobs. Inspect the paperwork after the same test. | Answer, weather, paperwork and patience each reported once per case. |
+| [10](https://github.com/inngest/12-days-of-workflows/tree/main/days/10-paid-users-first) | Run `node --env-file=.env.local tests/priority.mjs`. It locks only its temporary case while jobs queue on the [same worker](inspections.ts). | Answer started first. Expedite overtook patience, weather and paperwork. Ordinary job order can vary. |
+| [11](https://github.com/inngest/12-days-of-workflows/tree/main/days/11-batch-the-boring-stuff) | [Batch writer](inspections.ts) groups by case, up to four reports or two seconds. Run `node tests/office.mjs` and `npm test`. | One run filed 3 + 1 reports and the other filed 4 together. Duplicate and cross-case reports cannot satisfy the [completion check](dossier.ts). |
+
+The supplemental priority review does not count toward the four required reports. The final assessment reads the frozen slip count after the evidence deadline.
+
+## Admission limits
+
+The [start budget](limits.ts) allows 30 new files in a rolling minute and 500 in a rolling 24 hours, including robot receipts, across all instances using the same database. Local runs against the same Neon database also count. Starts above the cap receive HTTP 429 and a Retry-After header. Existing cases can continue, and each case accepts up to 100 slips. These caps limit workflow creation, not raw HTTP traffic. No visitor IPs are stored.
+
+Run `node --env-file=.env.local tests/limits.mjs` to exercise both limits, duplicates and expiration in a temporary table. No schema change is required.

@@ -271,6 +271,12 @@ export default function Home() {
                   count={count}
                 />
                 <p>{findings(file).gag}</p>
+                {connected && (
+                  <small>
+                    {file.reportCount ?? 0} of 4 reports filed
+                    {file.expedited ? " · Expedited" : ""}
+                  </small>
+                )}
                 <h2>
                   {phase === "review"
                     ? "Examining the evidence…"
@@ -370,11 +376,26 @@ export default function Home() {
                     ? "Inngest case · Recorded activity"
                     : "Simulated case · Local activity"}
                 </p>
-                {file.log.map(({ at, action }, i) => (
-                  <p key={i}>
-                    {new Date(at).toLocaleTimeString()} · {action}
-                  </p>
-                ))}
+                <ol className="ledger">
+                  {[...file.log]
+                    .sort((a, b) => a.at - b.at)
+                    .map(({ at, action, primitive, attempt, outcome }, i) => (
+                      <li key={i}>
+                        <time dateTime={new Date(at).toISOString()}>
+                          {new Date(at).toLocaleTimeString("en-GB")}
+                        </time>
+                        <span>
+                          {action}
+                          {primitive && (
+                            <small>
+                              {primitive} · Attempt {attempt} ·{" "}
+                              {outcome ?? "Done"}
+                            </small>
+                          )}
+                        </span>
+                      </li>
+                    ))}
+                </ol>
               </details>
             </>
           )}

@@ -30,6 +30,17 @@ export function useOffice() {
             body,
             signal: AbortSignal.timeout(8000),
           });
+          if (res.status === 429 && active.current === session) {
+            active.current = null;
+            sessionStorage.removeItem(storageKey);
+            setFile(fresh(file.sample));
+            setError(
+              "The office is at capacity. Try again in " +
+                Math.ceil(Number(res.headers.get("Retry-After")) / 60) +
+                " min.",
+            );
+            return;
+          }
           if (!res.ok)
             throw Error(
               res.status === 404

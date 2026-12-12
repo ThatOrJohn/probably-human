@@ -24,7 +24,18 @@ export async function POST(request: Request) {
   if (type === "start" || type === "robot") {
     if (typeof sample !== "string" || !Object.hasOwn(samples, sample))
       return invalid();
-    await create(id, owner, sample, live === true, type === "robot");
+    const retry = await create(
+      id,
+      owner,
+      sample,
+      live === true,
+      type === "robot",
+    );
+    if (retry)
+      return new Response(null, {
+        status: 429,
+        headers: { "Retry-After": String(retry) },
+      });
   }
   if (
     type === "answer" &&
@@ -73,20 +84,28 @@ export async function POST(request: Request) {
               (f.phase === "review" && at < f.deadline))
           ) {
             append(r, "Hurry slip #" + (f.count + 1), { count: f.count + 1 });
+            r.pending.push("hurry:" + f.count);
           } else return;
           r.keys.push(key);
         },
   );
   if (!row) return new Response(null, { status: 404 });
   // Retry an interrupted handoff on the next read, with the same event ID.
-  for (const signal of row.pending) {
-    await office.send({
-      name: "office/" + signal,
-      id: id + "-" + signal,
-      data: { caseId: id },
+  if (row.pending.length) {
+    const signals = row.pending.map((signal) => {
+      const [name, sequence] = signal.split(":");
+      return {
+        name: "office/" + name,
+        id: id + "-" + signal,
+        data: {
+          caseId: id,
+          ...(sequence ? { sequence: Number(sequence) } : {}),
+        },
+      };
     });
+    await office.send(signals);
     await change(id, owner, (r) => {
-      r.pending = r.pending.filter((x) => x !== signal);
+      r.pending = r.pending.filter((signal) => !row.pending.includes(signal));
     });
   }
   return Response.json(row.file, { headers: { "Cache-Control": "no-store" } });

@@ -447,3 +447,28 @@ section {
     animation: none !important;
   }
 }
+
+.ledger {
+  list-style: none;
+  padding: 0;
+  text-align: left;
+}
+.ledger li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px dashed #92927f;
+}
+.ledger time {
+  color: var(--green);
+}
+.ledger small {
+  margin-top: 4px;
+  font-size: 11px;
+  letter-spacing: 0;
+}
+.actions button:disabled {
+  opacity: 0.65;
+  box-shadow: none;
+}

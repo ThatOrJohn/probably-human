@@ -1,5 +1,7 @@
+import { admit } from "./limits";
+import type { Dossier } from "./dossier";
 import postgres from "postgres";
-import { fresh, type Case, type Sample } from "../app/case";
+import { fresh, type Case, type Sample, type RecordEntry } from "../app/case";
 
 const globalDb = globalThis as typeof globalThis & {
   office?: ReturnType<typeof postgres>;
@@ -21,12 +23,18 @@ function db() {
 }
 export type FileRow = {
   file: Case;
+  reports?: Dossier;
   keys: string[];
   pending: string[];
 };
-export function append(row: FileRow, action: string, patch: Partial<Case>) {
+export function append(
+  row: FileRow,
+  action: string,
+  patch: Partial<Case>,
+  detail: Partial<Omit<RecordEntry, "action">> = {},
+) {
   Object.assign(row.file, patch);
-  row.file.log.push({ at: Date.now(), action });
+  row.file.log.push({ at: Date.now(), action, ...detail });
 }
 
 export async function create(
@@ -51,7 +59,12 @@ export async function create(
     robot ? "Robot declared. File closed." : "Checkmark confiscated",
     { phase: robot ? "robot" : "opening" },
   );
-  await sql`insert into dhv_cases(id,owner,state) values(${id},${owner},${sql.json(JSON.parse(JSON.stringify(row)))}) on conflict do nothing`;
+  return sql.begin(async (tx) => {
+    const retry = await admit(tx, id);
+    if (retry) return retry;
+    await tx`insert into dhv_cases(id,owner,state) values(${id},${owner},${tx.json(JSON.parse(JSON.stringify(row)))}) on conflict do nothing`;
+    return 0;
+  });
 }
 
 // Serialize public commands and worker transitions on the same row.

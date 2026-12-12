@@ -61,9 +61,17 @@ export type Phase =
   | "withdrawn"
   | "expired"
   | "robot";
-type RecordEntry = { at: number; action: string };
+export type RecordEntry = {
+  at: number;
+  action: string;
+  primitive?: string;
+  attempt?: number;
+  outcome?: string;
+};
 export type Case = {
   phase: Phase;
+  expedited?: boolean;
+  reportCount?: number;
   townKey?: Sample;
   conditions?: {
     source: "Open-Meteo" | "Unavailable";

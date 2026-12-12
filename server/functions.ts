@@ -1,3 +1,5 @@
+import { inspections, inspectEvent, dossierEvent } from "./inspections";
+import { required, complete } from "./dossier";
 import { faithful, write } from "./clerk";
 import { findings } from "../app/case";
 import { experiment, NonRetriableError } from "inngest";
@@ -7,14 +9,23 @@ import { observe } from "./weather";
 import type { Sample } from "../app/case";
 
 const weather = office.createFunction(
-  { id: "weather", retries: 1, triggers: [] },
+  {
+    id: "weather",
+    throttle: { limit: 1, period: "2s", burst: 1 },
+    retries: 1,
+    triggers: [],
+  },
   async ({ event, step, attempt }) => {
     return step.run("observe", async () => {
+      const timing = { started: Date.now(), attempt: attempt + 1 };
       try {
-        return await observe((event.data as { town: Sample }).town);
+        return {
+          ...timing,
+          conditions: await observe((event.data as { town: Sample }).town),
+        };
       } catch (error) {
         if (!attempt) throw error;
-        return { source: "Unavailable" as const };
+        return { ...timing, conditions: { source: "Unavailable" as const } };
       }
     });
   },
@@ -37,7 +48,7 @@ const verify = office.createFunction(
     cancelOn: [{ event: "office/withdrawn", match: "data.caseId" }],
     concurrency: { limit: 1, key: "event.data.caseId" },
   },
-  async ({ event, step, group }) => {
+  async ({ event, step, group, attempt }) => {
     const id: string = event.data.caseId;
     const entry = await step.run(
       "intake",
@@ -47,15 +58,20 @@ const verify = office.createFunction(
     if (entry.phase === "robot")
       throw new NonRetriableError("Honest robot receipt issued");
     if (entry.phase !== "opening") return;
-    const conditions = entry.townKey
+    const reading = entry.townKey
       ? await step
           .invoke("weather-desk", {
             function: weather,
             data: { town: entry.townKey },
             timeout: "20s",
           })
-          .catch(() => ({ source: "Unavailable" as const }))
+          .catch(() => ({
+            conditions: { source: "Unavailable" as const },
+            started: undefined,
+            attempt: undefined,
+          }))
       : undefined;
+    const { started, attempt: weatherAttempt, conditions } = reading ?? {};
     await step.sleep("confiscate", "3s");
     await step.run("issue-question", async () => {
       await change(id, null, (row) => {
@@ -69,23 +85,46 @@ const verify = office.createFunction(
               ? "cold"
               : "mild"
           : entry.sample;
-        append(row, conditions?.source ?? "Weather sample filed", {
-          sample,
-          conditions,
-          phase: "question",
-        });
+        append(
+          row,
+          conditions?.source ?? "Weather sample filed",
+          {
+            sample,
+            conditions,
+            phase: "question",
+          },
+          started
+            ? {
+                primitive: "Invoke · Throttle",
+                at: started,
+                attempt: weatherAttempt,
+                outcome:
+                  conditions?.source === "Unavailable" ? "Fallback" : "Done",
+              }
+            : { primitive: "Durable step", attempt: attempt + 1 },
+        );
       });
     });
     // Reconcile from storage every ten seconds, even if event registration raced an answer.
     const windows = 30;
     for (let n = 0; n < windows; n++) {
-      await step.waitForEvent("receive-answer-" + n, {
+      const received = await step.waitForEvent("receive-answer-" + n, {
         event: "office/answered",
         match: "data.caseId",
         timeout: "10s",
       });
       const review = await step.run("check-evidence-" + n, async () => {
         const row = await change(id, null, (r) => {
+          if (
+            r.file.phase === "review" &&
+            !r.file.log.some((e) => e.primitive === "Wait for event")
+          )
+            append(
+              r,
+              received ? "Matched answer" : "Recovered stored answer",
+              {},
+              { primitive: "Wait for event", attempt: attempt + 1 },
+            );
           if (r.file.phase === "question" && n === windows - 1)
             append(r, "Answer window closed", { phase: "expired" });
         });
@@ -93,10 +132,27 @@ const verify = office.createFunction(
       });
       if (review?.phase === "question") continue;
       if (review?.phase !== "review") return;
+      await step.sendEvent(
+        "dispatch-inspections",
+        required.map((desk) => ({
+          name: inspectEvent,
+          id: id + "-inspect-" + desk,
+          data: { caseId: id, desk },
+        })),
+      );
+      // A report can arrive before the wait is registered. PostgreSQL is authoritative.
+      await step.waitForEvent("collect-reports", {
+        event: dossierEvent,
+        match: "data.caseId",
+        timeout: "5s",
+      });
       await step.sleepUntil("examine", new Date(review.deadline));
       const evidence = await step.run("snapshot", async () => {
-        const file = (await change(id, null))?.file;
-        if (file?.phase !== "review") return null;
+        const row = await change(id, null);
+        if (row?.file.phase !== "review") return null;
+        if (!complete(row.reports))
+          throw Error("Waiting for missing inspection reports");
+        const file = row.file;
         const { item, verdict } = findings(file);
         return { item, verdict, count: file.count };
       });
@@ -141,6 +197,11 @@ const verify = office.createFunction(
                   ? "score submitted " + Number(valid)
                   : "score unavailable"),
               {},
+              {
+                primitive: "Experiment",
+                attempt: attempt + 1,
+                outcome: scored ? "Submitted" : "Unscored",
+              },
             );
             if (result.source === "Ollama")
               append(
@@ -164,7 +225,12 @@ const verify = office.createFunction(
       return step.run("stamp", async () => {
         const row = await change(id, null, (r) => {
           if (r.file.phase === "countdown")
-            append(r, "Checkmark returned", { phase: "verified", deadline: 0 });
+            append(
+              r,
+              "Checkmark returned",
+              { phase: "verified", deadline: 0 },
+              { primitive: "Sleep · Stamp", attempt: attempt + 1 },
+            );
         });
         return row?.file.phase;
       });
@@ -175,4 +241,4 @@ const cleanup = office.createFunction(
   { id: "expire", triggers: [{ cron: "0 5 * * *" }] },
   async ({ step }) => step.run("purge", purge),
 );
-export const functions = [verify, weather, cleanup];
+export const functions = [verify, weather, cleanup, ...inspections];
