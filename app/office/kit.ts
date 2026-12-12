@@ -259,6 +259,8 @@ export type ClerkPose = {
   glasses?: boolean;
   eyes?: "open" | "shut";
   tilt?: number; // head tilt about the neck, radians: a doze, a shrug
+  // holding something by its edges: the world direction the fingers point, per hand (null: along the arm)
+  grip?: [number | null, number | null];
 };
 export const clerk = (
   o: P,
@@ -674,17 +676,17 @@ export const clerk = (
         2.2 * s,
       ),
     );
-  // gloves last, nearest
-  hands.forEach((h, i) =>
-    out.push(
-      glove(
-        h,
-        (pose.handAng ?? [-Math.PI / 2, -Math.PI / 2])[i],
-        0.85 * s,
-        i === 0,
-      ),
-    ),
-  );
+  // gloves last, nearest. The fingers carry on along the arm, from shoulder to hand, and the
+  // thumb goes on whichever side faces in toward the body (or up, when the arm points sideways),
+  // the way a hand hangs or reaches. Choosing the mirror per hand keeps the thumb from flipping out.
+  hands.forEach((h, i) => {
+    const sh = shoulders[i],
+      a = pose.grip?.[i] ?? Math.atan2(h[1] - sh[1], h[0] - sh[0]),
+      inward = i === 0 ? 1 : -1,
+      // thumb of an unmirrored glove rotated by a; the mirrored one is its opposite
+      thumbOut = Math.sin(a) * inward + -Math.cos(a) * -0.6 < 0;
+    out.push(glove(h, thumbOut ? a - Math.PI : a, 0.85 * s, thumbOut));
+  });
   return out;
 };
 

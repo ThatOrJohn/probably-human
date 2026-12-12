@@ -259,6 +259,9 @@ export const scene = (s: Shot): { parts: Part[]; spots: Spot[] } => {
     const lean = pose.lean ?? 0;
     const L = (pts: P[]) => place(pts, o, sc, lean);
     const head = L([[4, -176]])[0];
+    // after the verdict the holder is busy holding up your certificate
+    if (who === "holder" && phase === "verified")
+      return clerk(o, sc, pose, behind);
     if (on[who] && who !== "holder") {
       // frantic: hands on ones, sweat, papers flying off the desk, effort lines by the head
       const hands = pose.hands.map(([x, y], i) => [
@@ -400,7 +403,7 @@ export const scene = (s: Shot): { parts: Part[]; spots: Spot[] } => {
             [-66, -158 + peek],
             [70, -158 + peek],
           ],
-          handAng: [Math.PI, 0],
+          grip: [0, Math.PI],
           look: 1,
           sweat: false,
         },
@@ -1748,10 +1751,10 @@ export const scene = (s: Shot): { parts: Part[]; spots: Spot[] } => {
     held
       ? {
           hands: [
-            [-92, -150],
-            [92, -150],
+            [-104, -148],
+            [104, -148],
           ],
-          handAng: [Math.PI, 0],
+          grip: [0, Math.PI],
           look: -1,
           mouth: "grin",
           brows: "up",

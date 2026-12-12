@@ -78,7 +78,9 @@ The office is a 1930s rubber-hose cartoon, cut away from the side like a doll's 
 - **Floor 1** — reception takes your checkmark through the slot, the filing clerk holds one sheet per filed report, and a sweeper clears hurry slips.
 - **Basement** — the stamp lowers through the countdown and lands on your certificate. The shredder takes withdrawals.
 
-On phones the camera follows the active floor instead of shrinking the whole building. Reduced motion holds each pose: one drawing per change of state, no line boil.
+Whoever the workflow is waiting on works frantically under a spotlight, and the rest of the office goes dark and goofs off: dozing, reading the paper behind a raised newspaper, sipping coffee, whistling, playing with a yo-yo or throwing paper planes. An inspector joins in as soon as their report is filed. On a verdict the lights come up and the whole office cheers.
+
+On desktop the picture keeps a fixed size and position, and the form scrolls in its own panel. On phones the camera follows the active floor instead of shrinking the whole building. Reduced motion holds each pose: one drawing per change of state, no line boil.
 
 The scene is drawn in code on a canvas ([app/office/scene.ts](app/office/scene.ts), mounted by [app/office/stage.tsx](app/office/stage.tsx)) with a rubber-hose kit vendored from [Anidoodle](https://github.com/alexgreensh/anidoodle) under Apache-2.0. See [app/office/vendor/NOTICE](app/office/vendor/NOTICE); modified files say so in their headers. The same `scene()` is pure, so a given case state always draws the same picture. Checked locally in connected and simulated modes, at desktop and phone widths, on December 12, 2026. Reduced motion is not yet checked in a browser.
 

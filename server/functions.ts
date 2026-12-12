@@ -147,15 +147,34 @@ const verify = office.createFunction(
         timeout: "5s",
       });
       await step.sleepUntil("examine", new Date(review.deadline));
-      const evidence = await step.run("snapshot", async () => {
-        const row = await change(id, null);
-        if (row?.file.phase !== "review") return null;
-        if (!complete(row.reports))
-          throw Error("Waiting for missing inspection reports");
-        const file = row.file;
-        const { item, verdict } = findings(file);
-        return { item, verdict, count: file.count };
-      });
+      // Reports can land just after the deadline. Wait for the dossier in short windows,
+      // rechecking storage after each, instead of throwing into a retry backoff. A missing report
+      // still fails the step after the last window, so a broken inspection is retried.
+      let evidence: { item: string; verdict: string; count: number } | null =
+        null;
+      for (let n = 0; n < 4; n++) {
+        const last = n === 3;
+        const snap = await step.run("snapshot-" + n, async () => {
+          const row = await change(id, null);
+          if (row?.file.phase !== "review") return null;
+          if (!complete(row.reports)) {
+            if (last) throw Error("Waiting for missing inspection reports");
+            return "missing" as const;
+          }
+          const file = row.file;
+          const { item, verdict } = findings(file);
+          return { item, verdict, count: file.count };
+        });
+        if (snap !== "missing") {
+          evidence = snap;
+          break;
+        }
+        await step.waitForEvent("late-reports-" + n, {
+          event: dossierEvent,
+          match: "data.caseId",
+          timeout: "2s",
+        });
+      }
       if (!evidence) return;
       const model = process.env.OLLAMA_MODEL;
       const { result, variant, experimentRef } = await group.experiment(

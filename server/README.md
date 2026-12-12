@@ -49,6 +49,8 @@ Run the following from the repository root with the local servers running. Each 
 
 The supplemental priority review does not count toward the four required reports. The final assessment reads the frozen slip count after the evidence deadline.
 
+A report can land just after the evidence deadline. Inspections run one at a time per case, and an expedited review takes the slot first. The [workflow](functions.ts) then waits for the dossier event in two-second windows, rechecking storage after each, and fails the step into Inngest's retry only after about eight seconds. Before this change the snapshot failed at once. On December 12, 2026, a production case with four hurry slips filed its last report 0.7 seconds late and then sat for 32 seconds in retry backoff. With the change, a local case with four hurry slips reached its verdict 25 seconds after the checkbox.
+
 ## Admission limits
 
 The [start budget](limits.ts) allows 30 new files in a rolling minute and 500 in a rolling 24 hours, including robot receipts, across all instances using the same database. Local runs against the same Neon database also count. Starts above the cap receive HTTP 429 and a Retry-After header. Existing cases can continue, and each case accepts up to 100 slips. These caps limit workflow creation, not raw HTTP traffic. No visitor IPs are stored.
