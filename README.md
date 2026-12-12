@@ -19,6 +19,8 @@ Open [the local office](http://127.0.0.1:4489). Check the box for the pigeon tes
 
 The [form and case log](app/page.tsx) use a [local reducer and sample deck](app/case.ts) with [SVG illustrations](app/art.tsx). In simulation mode, refreshing clears the case. Weather, reviews and verdicts are simulated.
 
+Open the browser console while you play. The [narrator](app/narrator.ts) prints each case record with the workflow primitive behind it, plus staff commentary. It marks simulated records as simulated. Checked locally against a connected case on December 12, 2026.
+
 For real workflows, follow the [connected office setup and smoke test](server/README.md). The [Inngest functions](server/functions.ts) use PostgreSQL, optional current weather and a cancellable stamp delay. The verdict stays fictional. The twelve-day proof checklist below is still in progress.
 
 Run `npm test` for the [case tests](tests/case.test.mjs), `npm run typecheck` for strict TypeScript checks and `npm run build` for a production build.

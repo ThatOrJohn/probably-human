@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useOffice, connected } from "./use-office";
 import { Inspector } from "./inspector";
+import { useNarrator } from "./narrator";
 import { Clerk, Exhibit, Robot, Seal, Weather } from "./art";
 import { samples, findings, type Case, type Sample } from "./case";
 
@@ -71,6 +72,7 @@ function Certificate({ file }: { file: Case }) {
 
 export default function Home() {
   const { file, dispatch, error, live, setLive } = useOffice();
+  useNarrator(file, connected);
   const [now, setNow] = useState(0);
   const [editing, edit] = useState(false);
   const [notice, tell] = useState("");
