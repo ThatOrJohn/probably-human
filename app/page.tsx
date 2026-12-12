@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { useOffice, connected } from "./use-office";
 import { Inspector } from "./inspector";
 import { useNarrator } from "./narrator";
-import { Clerk, Exhibit, Robot, Seal, Weather } from "./art";
+import { Exhibit, Robot, Seal, Weather } from "./art";
+import { Stage } from "./office/stage";
 import { samples, findings, type Case, type Sample } from "./case";
 
 function Certificate({ file }: { file: Case }) {
@@ -105,41 +106,16 @@ export default function Home() {
   const pigeon = moved ? 5 : 1;
   const item = weather.choices[answer]?.[0];
   return (
-    <main>
-      <article>
-        <div className="folder" aria-hidden>
-          <span>
-            {finished
-              ? "Closed"
-              : phase === "ready"
-                ? "Pending"
-                : "Under review"}
-          </span>
-        </div>
-        <aside className="memo" aria-hidden>
-          <strong>Staff memo</strong>
-          1. Ask if human.
-          <br />
-          2. If yes, ask
-          <br />
-          <em>harder.</em>
-          <svg
-            viewBox="0 0 90 64"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="3"
-            strokeLinecap="round"
-          >
-            <path d="M34 18L28 9m-3-1q-6-2-2-6t6 2-4 4M17 23q21-8 48-8l4 32-50 6-2-30M12 33l-4 2 2 9 7-1m51-18 6-1 1 9-6 2M29 32l1 3m21-6 1 3m-19 13q9-9 18-3M25 59l6-6m25-3 8 8M79 16l6-6m-16 1 2-7" />
-          </svg>
-          <i className="pencil" />
-        </aside>
+    <main className="office">
+      <div className="theatre">
+        <Stage file={file} connected={connected} now={now} />
         <Inspector
           key={phase + "-" + count + moved + sample}
           file={file}
           seconds={seconds}
         />
-        <div className="clip" aria-hidden />
+      </div>
+      <article className="form">
         <header>
           <div>
             <small>Form DHV–01</small>
@@ -321,10 +297,6 @@ export default function Home() {
             {reviewing && (
               <>
                 <small>Exhibit A · {item}</small>
-                <Clerk
-                  item={item === "Ice cube" ? "Water" : item}
-                  count={count}
-                />
                 <p>{findings(file).gag}</p>
                 {connected && (
                   <small>

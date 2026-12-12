@@ -1,0 +1,1499 @@
+// The Department of Human Verification, cut away from the side, drawn as a 1930s rubber-hose
+// cartoon and driven by the case. Each floor is a stage of the real workflow:
+//   roof     · weather desk: the balloon goes up while the weather is fetched
+//   floor 2  · four inspectors (Exhibits, Meteorology, Patience, Stapling) and Gary from HR
+//   floor 1  · reception slot, filing (the batched dossier), sweeping up hurry slips (debounce)
+//   basement · the stamp vault: the stamp drops through the countdown; the shredder takes withdrawals
+// The drawing is pure: the same Shot gives the same picture. Motion comes from `frame` (on twos,
+// with line boil) and `t`, the seconds since the phase began.
+import type { Ctx, Env, Layer, P } from "./vendor/core";
+import {
+  filmPrint,
+  inkCel,
+  INK,
+  paintFills,
+  schedule,
+  type Part,
+} from "./vendor/rubberHoseKit";
+import {
+  clerk,
+  desk,
+  ell,
+  flat,
+  form,
+  G,
+  gary,
+  lines,
+  mouth,
+  paperStack,
+  qb,
+  rect,
+  RED,
+  reseed,
+  slip,
+  sm,
+  solid,
+  speed,
+  tube,
+  type ClerkPose,
+} from "./kit";
+import type { Phase } from "../case";
+
+export const W = 1920,
+  H = 1080;
+const ROOF = 230,
+  F2 = 500,
+  F1 = 770,
+  GROUND = 792,
+  B0 = 1040;
+const XL = 110,
+  XR = 1644;
+
+export type Desk = "answer" | "weather" | "patience" | "paperwork";
+export type Shot = {
+  phase: Phase;
+  t: number; // seconds since this phase began
+  frame: number; // animation frame, 12 per second; boil and fidgets key off it
+  still: boolean; // reduced motion: hold every pose, no boil, no grain change
+  count: number; // hurry slips
+  hurryAge: number; // seconds since the last hurry press (Infinity if none)
+  reports: Desk[]; // inspections that have filed
+  expedited: boolean;
+  left: number; // stamp countdown, seconds remaining
+};
+
+// where each stage happens, for following the active floor on narrow screens
+export const floors = {
+  roof: [0, 0, W, ROOF + 22],
+  inspectors: [0, ROOF, W, F2 + 22],
+  reception: [0, F2 + 10, W, GROUND],
+  vault: [0, GROUND - 10, W, H],
+} as const;
+export const focusFor = (phase: Phase): keyof typeof floors =>
+  phase === "opening"
+    ? "roof"
+    : phase === "review"
+      ? "inspectors"
+      : phase === "countdown" || phase === "verified" || phase === "withdrawn"
+        ? "vault"
+        : "reception";
+
+const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const ease = (t: number) => {
+  t = clamp(t);
+  return t * t * (3 - 2 * t);
+};
+const atDesk = (p: Part[], cl: Part[], front: Part[]) => {
+  p.push(...cl.slice(0, -2), ...front, ...cl.slice(-2));
+};
+// a deterministic scatter for piles of slips
+const hash = (i: number, k: number) => {
+  const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453;
+  return x - Math.floor(x);
+};
+
+export const scene = (s: Shot): Part[] => {
+  const f = s.still ? 0 : s.frame,
+    wig = (k: number) => (s.still ? 0 : Math.sin(f * 1.7 + k)),
+    alt = (k = 0) => (s.still ? 0 : (Math.floor(f / 2) + k) % 2);
+  reseed(1 + (s.still ? 0 : (f % 3) * 977)); // line boil: three drawings, cycled
+  const { phase, t } = s;
+  const live = phase !== "ready" && phase !== "expired";
+  const reviewing = phase === "review";
+  const done = (d: Desk) => s.reports.includes(d);
+  const p: Part[] = [];
+
+  // ------------------------------------------------ sky, sun, street, earth
+  p.push(flat(rect(0, 0, W, GROUND), G.sky));
+  const sun: P = [120, 96],
+    spin = s.still ? 0 : f * 0.03;
+  p.push(
+    lines(
+      Array.from({ length: 12 }, (_, i) => {
+        const a = (i / 12) * Math.PI * 2 + 0.13 + spin;
+        return {
+          pts: [
+            [sun[0] + Math.cos(a) * 70, sun[1] + Math.sin(a) * 70],
+            [sun[0] + Math.cos(a) * 90, sun[1] + Math.sin(a) * 90],
+          ] as P[],
+          w: 5,
+        };
+      }),
+    ),
+  );
+  const sunGrin =
+    phase === "verified"
+      ? 38
+      : phase === "withdrawn" || phase === "expired"
+        ? 4
+        : 30;
+  p.push(
+    solid([[ell(sun[0], sun[1], 62, 62), G.white]], 4, [
+      { pts: ell(sun[0] - 18, sun[1] - 8, 5, 8, 0, 12), w: 4, closed: true },
+      { pts: ell(sun[0] + 18, sun[1] - 8, 5, 8, 0, 12), w: 4, closed: true },
+      {
+        pts: qb(
+          [sun[0] - 24, sun[1] + 18],
+          [sun[0], sun[1] + sunGrin],
+          [sun[0] + 24, sun[1] + 18],
+        ),
+        w: 4,
+      },
+    ]),
+  );
+  p.push(flat(rect(0, GROUND, W, H), G.earth));
+  p.push(
+    solid(
+      [
+        [rect(0, GROUND - 8, XL, GROUND + 8), G.mid],
+        [rect(XR, GROUND - 8, W, GROUND + 8), G.mid],
+      ],
+      3,
+    ),
+  );
+  [
+    [40, 880],
+    [70, 990],
+    [1700, 900],
+    [1820, 1010],
+    [1760, 1060],
+    [30, 1050],
+  ].forEach(([x, y], i) =>
+    p.push(
+      solid(
+        [[ell(x, y, 10 + (i % 3) * 3, 6 + (i % 2) * 2, 0.3 * i, 14), G.deep]],
+        2.4,
+      ),
+    ),
+  );
+  // ------------------------------------------------ walls, floors, slabs
+  (
+    [
+      [ROOF + 22, F2, G.wall],
+      [F2 + 22, F1, G.light],
+      [GROUND, B0, G.mid],
+    ] as [number, number, string][]
+  ).forEach(([y0, y1, col]) => p.push(flat(rect(XL, y0, XR, y1), col)));
+  (
+    [
+      [F2, G.mid],
+      [F1, G.wall],
+    ] as [number, string][]
+  ).forEach(([y, col]) =>
+    p.push(
+      solid([[rect(XL, y - 70, XR, y), col]], 0, [
+        {
+          pts: [
+            [XL, y - 70],
+            [XR, y - 70],
+          ],
+          w: 3.4,
+        },
+      ]),
+    ),
+  );
+  p.push(
+    lines(
+      Array.from({ length: 9 }, (_, i) => ({
+        pts: [
+          [XL, GROUND + 28 * (i + 1)],
+          [XR, GROUND + 28 * (i + 1)],
+        ] as P[],
+        w: 1.8,
+        col: G.dark,
+      })),
+    ),
+  );
+  [ROOF, F2, F1, B0].forEach((y) => {
+    const th = y === B0 ? 40 : 22;
+    p.push(
+      solid(
+        [[rect(XL - 16, y, XR + 16, y + th), G.deep]],
+        3.6,
+        Array.from({ length: 42 }, (_, i) => ({
+          pts: [
+            [XL - 6 + i * 38, y + th - 2],
+            [XL + 12 + i * 38, y + 2],
+          ] as P[],
+          w: 2,
+          col: G.dark,
+        })),
+      ),
+    );
+  });
+  [
+    [XL - 16, XL + 6],
+    [XR - 6, XR + 16],
+  ].forEach(([x0, x1]) =>
+    p.push(solid([[rect(x0, ROOF, x1, B0 + 40), G.deep]], 3.6)),
+  );
+  p.push(
+    solid(
+      [
+        [rect(XL - 16, ROOF - 26, XL + 10, ROOF), G.deep],
+        [rect(XR - 10, ROOF - 26, XR + 16, ROOF), G.deep],
+      ],
+      3.4,
+    ),
+  );
+  // ------------------------------------------------ the riser and its branches
+  const riser: P[] = sm(
+    [
+      [440, ROOF - 16],
+      [1640, ROOF - 16],
+      [1740, ROOF - 16],
+      [1760, ROOF + 10],
+      [1760, 420],
+      [1760, 760],
+      [1760, 980],
+      [1730, 1000],
+      [1600, 1000],
+    ],
+    false,
+    8,
+  );
+  p.push(...tube(riser, 13, [0.1, 0.3, 0.5, 0.7, 0.9]));
+  // the inspection window: a capsule shows while the form is in transit
+  p.push(
+    solid([[rect(1738, 640, 1782, 720), G.white, 0.9]], 3.4, [
+      { pts: rect(1748, 652, 1772, 708), w: 3, closed: true },
+    ]),
+  );
+  const inTransit =
+    (reviewing && t < 1.2) || (phase === "countdown" && t < 1.2);
+  if (inTransit)
+    p.push(
+      solid(
+        [
+          [
+            sm(
+              [
+                [1752, 660],
+                [1768, 660],
+                [1770, 700],
+                [1750, 700],
+              ],
+              true,
+              3,
+            ),
+            RED,
+          ],
+        ],
+        2.6,
+      ),
+    );
+  p.push(
+    ...tube(
+      sm(
+        [
+          [1760, 272],
+          [1400, 272],
+          [1160, 272],
+          [1130, 276],
+        ],
+        false,
+        6,
+      ),
+      13,
+      [0.3, 0.6],
+    ),
+  );
+  p.push(mouth([1124, 278], Math.PI * 0.86, 0.7));
+  p.push(
+    ...tube(
+      sm(
+        [
+          [1760, 570],
+          [1600, 570],
+          [1540, 572],
+        ],
+        false,
+        6,
+      ),
+      15,
+      [0.5],
+    ),
+  );
+  p.push(mouth([1530, 574], Math.PI * 0.85, 0.75));
+  p.push(mouth([1590, 1002], Math.PI * 0.95, 0.8));
+
+  // ================================================ ROOF · the weather desk
+  const fetching = phase === "opening";
+  const tele = fetching ? wig(1) * 0.08 : 0,
+    tc: P = [256, 30];
+  const teleShape = sm(
+    [
+      [tc[0], tc[1]],
+      [318, 84],
+      [308, 94],
+      [tc[0] - 8, tc[1] + 12],
+    ],
+    true,
+    3,
+  ).map(([x, y]) => {
+    const dx = x - 300,
+      dy = y - 90;
+    return [
+      300 + dx * Math.cos(tele) - dy * Math.sin(tele),
+      90 + dx * Math.sin(tele) + dy * Math.cos(tele),
+    ] as P;
+  });
+  atDesk(
+    p,
+    clerk(
+      [330, ROOF - 34],
+      0.62,
+      {
+        hands: [
+          [-50, -146],
+          [-26, -136],
+        ],
+        handAng: [-2.4, -2.2],
+        look: -1,
+        mouth: fetching ? "o" : "flat",
+        brows: fetching ? "up" : "cross",
+        hat: "bowler",
+        vest: G.deep,
+      },
+      true,
+    ),
+    [...desk(220, ROOF - 86, 200, 86), solid([[teleShape, G.brass]], 3)],
+  );
+  // the balloon: tethered low until the case opens, then it goes up on its string
+  const rise =
+    phase === "ready" || phase === "robot" ? 0 : fetching ? ease(t / 2.4) : 1;
+  const bc: P = [
+    760 + (s.still ? 0 : Math.sin(f * 0.4) * 6),
+    lerp(ROOF - 162, -140, rise),
+  ];
+  const hand: P = [764, ROOF - 92];
+  p.push(
+    lines([
+      {
+        pts: qb(
+          hand,
+          [hand[0] - 30, lerp(hand[1], bc[1] + 120, 0.5)],
+          [bc[0] - 2, bc[1] + 66],
+        ),
+        w: 2.4,
+      },
+    ]),
+  );
+  p.push(
+    solid(
+      [
+        [
+          sm(
+            [
+              [bc[0] - 58, bc[1]],
+              [bc[0] - 40, bc[1] - 48],
+              [bc[0], bc[1] - 62],
+              [bc[0] + 44, bc[1] - 46],
+              [bc[0] + 60, bc[1]],
+              [bc[0] + 30, bc[1] + 44],
+              [bc[0], bc[1] + 62],
+              [bc[0] - 30, bc[1] + 44],
+            ],
+            true,
+            5,
+          ),
+          RED,
+        ],
+        [ell(bc[0] - 26, bc[1] - 28, 9, 15, -0.6, 14), G.white],
+      ],
+      4,
+    ),
+  );
+  p.push(
+    solid(
+      [
+        [
+          sm(
+            [
+              [bc[0] - 8, bc[1] + 60],
+              [bc[0] + 8, bc[1] + 60],
+              [bc[0], bc[1] + 70],
+            ],
+            true,
+            2,
+          ),
+          INK,
+        ],
+      ],
+      2.4,
+    ),
+  );
+  // the junior clerk holding the string: lifted onto his toes as it rises
+  p.push(
+    ...clerk(
+      [
+        764,
+        ROOF - 4 - (fetching ? Math.sin(Math.PI * clamp(t / 2.4)) * 30 : 0),
+      ],
+      0.34,
+      {
+        hands: [
+          [-6, -230],
+          [12, -234],
+        ],
+        handAng: [-1.7, -1.4],
+        mouth: fetching ? "yell" : "flat",
+        brows: "up",
+        hat: "visor",
+        sweat: fetching,
+      },
+    ),
+  );
+  // the anemometer: its cups swap sides every other frame while it spins
+  const cupFlip = live ? alt() : 0;
+  p.push(
+    lines([
+      {
+        pts: [
+          [1460, ROOF],
+          [1460, ROOF - 120],
+        ],
+        w: 7,
+      },
+      {
+        pts: [
+          [1410, ROOF - 120],
+          [1510, ROOF - 120],
+        ],
+        w: 5,
+      },
+    ]),
+  );
+  [1404, 1516].forEach((x, i) =>
+    p.push(
+      solid(
+        [
+          [
+            ell(x, ROOF - 118 + ((i + cupFlip) % 2 ? -6 : 6), 14, 10, 0, 14),
+            INK,
+          ],
+        ],
+        2.4,
+      ),
+    ),
+  );
+  if (live)
+    p.push(
+      lines([
+        {
+          pts: qb([1400, ROOF - 150], [1460, ROOF - 170], [1520, ROOF - 150]),
+          w: 2.4,
+        },
+        {
+          pts: qb([1410, ROOF - 92], [1460, ROOF - 76], [1510, ROOF - 92]),
+          w: 2.4,
+        },
+      ]),
+    );
+  // hurry slips blowing off the roof, drifting with the wind
+  const blown = Math.min(s.count, 8);
+  for (let i = 0; i < blown; i++) {
+    const x = 980 + ((hash(i, 1) * 640 + (s.still ? 0 : f * (6 + i))) % 660),
+      y = 40 + hash(i, 2) * 120 + wig(i) * 8;
+    p.push(slip([x, y], hash(i, 3) * 3 + wig(i + 2) * 0.3, 0.9));
+  }
+
+  // ================================================ FLOOR 2 · the four inspectors
+  const dTop = F2 - 96,
+    back = dTop + 52,
+    work = (k: number): number => (reviewing ? wig(k) * 8 : 0);
+  const tick = (x: number) =>
+    solid([], 0, [
+      {
+        pts: [
+          [x - 22, dTop - 150],
+          [x - 6, dTop - 130],
+          [x + 26, dTop - 178],
+        ],
+        w: 9,
+        col: RED,
+      },
+    ]);
+  // EXHIBITS
+  const exhibitPose: ClerkPose = {
+    hands: [
+      [60, -150 + work(1)],
+      [-50, -110],
+    ],
+    handAng: [-0.4, 0.2],
+    look: 1,
+    mouth: done("answer") ? "grin" : "flat",
+    brows: reviewing ? "cross" : "flat",
+    glasses: true,
+  };
+  const mag = reviewing ? work(1) : 0;
+  atDesk(p, clerk([290, back], 0.8, exhibitPose), [
+    ...desk(170, dTop, 250),
+    solid(
+      [
+        [
+          sm(
+            [
+              [352, dTop],
+              [348, dTop - 52],
+              [370, dTop - 64],
+              [396, dTop - 64],
+              [414, dTop - 52],
+              [410, dTop],
+            ],
+            true,
+            4,
+          ),
+          G.white,
+          0.85,
+        ],
+      ],
+      3.2,
+      [
+        {
+          pts: [
+            [358, dTop - 46],
+            [404, dTop - 46],
+          ],
+          w: 4,
+          col: RED,
+        },
+      ],
+    ),
+    lines([
+      {
+        pts: [
+          [340, dTop - 40 + mag],
+          [356, dTop - 70 + mag],
+        ],
+        w: 10,
+      },
+    ]),
+    solid([[ell(372, dTop - 108 + mag, 38, 38, 0, 28), G.white, 0.55]], 4.5, [
+      { pts: ell(372, dTop - 108 + mag, 44, 44, 0, 30), w: 8, closed: true },
+      {
+        pts: qb(
+          [358, dTop - 136 + mag],
+          [348, dTop - 126 + mag],
+          [348, dTop - 112 + mag],
+        ),
+        w: 3,
+        col: G.white,
+      },
+    ]),
+  ]);
+  if (done("answer")) p.push(tick(230));
+  // METEOROLOGY: the needle swings while he taps it
+  const needle = reviewing && !done("weather") ? -0.45 + wig(2) * 0.5 : -0.45;
+  atDesk(
+    p,
+    clerk(
+      [610, back],
+      0.8,
+      {
+        hands: [
+          [60, -110 + work(3)],
+          [-50, -100],
+        ],
+        handAng: [-0.6, 0.4],
+        look: 1,
+        mouth: done("weather") ? "grin" : reviewing ? "o" : "flat",
+        brows: reviewing ? "up" : "flat",
+        vest: G.deep,
+      },
+      true,
+    ),
+    [
+      ...desk(520, dTop, 250),
+      solid(
+        [
+          [ell(700, dTop - 58, 54, 54, 0, 30), G.white],
+          [rect(674, dTop - 8, 726, dTop), G.dark],
+        ],
+        4,
+        [
+          ...Array.from({ length: 9 }, (_, i) => {
+            const a = Math.PI * (1.1 + i * 0.1);
+            return {
+              pts: [
+                [700 + Math.cos(a) * 46, dTop - 58 + Math.sin(a) * 46],
+                [700 + Math.cos(a) * 36, dTop - 58 + Math.sin(a) * 36],
+              ] as P[],
+              w: 3,
+            };
+          }),
+          {
+            pts: [
+              [700, dTop - 58],
+              [700 + Math.cos(needle) * 54, dTop - 58 + Math.sin(needle) * 54],
+            ],
+            w: 5,
+            col: RED,
+          },
+          { pts: ell(700, dTop - 58, 5, 5, 0, 10), w: 4, closed: true },
+        ],
+      ),
+    ],
+  );
+  if (done("weather")) p.push(tick(580));
+  // PATIENCE: the form arrives here. Startled while it flies in, then counting your hurry slips.
+  const arriving = reviewing && t < 1.4,
+    landed = reviewing || phase === "countdown";
+  const ab: Part[] = [],
+    ax0 = 1004,
+    ax1 = 1104,
+    ay0 = dTop - 80,
+    counted = Math.min(6, s.count);
+  ab.push(
+    solid(
+      [
+        [rect(ax0, ay0, ax0 + 9, dTop), G.deep],
+        [rect(ax1 - 9, ay0, ax1, dTop), G.deep],
+        [rect(ax0 - 4, ay0 - 8, ax1 + 4, ay0 + 4), G.deep],
+      ],
+      3,
+    ),
+  );
+  [0, 1, 2].forEach((r) => {
+    const y = ay0 + 20 + r * 20,
+      n =
+        r === 0
+          ? counted
+          : r === 1
+            ? Math.max(0, Math.min(6, s.count - 6))
+            : Math.max(0, Math.min(6, s.count - 12));
+    ab.push(
+      lines([
+        {
+          pts: [
+            [ax0 + 9, y],
+            [ax1 - 9, y],
+          ],
+          w: 2.4,
+        },
+      ]),
+    );
+    for (let k = 0; k < 6; k++) {
+      const isDone = k < n,
+        x = isDone ? ax0 + 17 + k * 11 : ax1 - 17 - (5 - k) * 11;
+      ab.push(solid([[ell(x, y, 6, 8, 0, 12), isDone ? RED : INK]], 2));
+    }
+  });
+  const startled = arriving || (s.hurryAge < 0.8 && live);
+  atDesk(
+    p,
+    clerk(
+      [950, back],
+      0.74,
+      startled
+        ? {
+            hands: [
+              [-76, -170],
+              [66, -196],
+            ],
+            handAng: [-2.2, -0.9],
+            look: 1,
+            mouth: "o",
+            brows: "up",
+            sweat: true,
+            hair: "tuft",
+          }
+        : {
+            hands: [
+              [-56, -100],
+              [60, -104 + (reviewing ? alt() * 8 : 0)],
+            ],
+            handAng: [Math.PI * 0.9, -0.2],
+            look: 1,
+            mouth: done("patience") ? "grin" : "flat",
+            brows: s.count > 4 ? "cross" : "flat",
+            sweat: s.count > 4,
+            hair: "tuft",
+          },
+      true,
+    ),
+    [
+      ...desk(870, dTop, 250),
+      ...ab,
+      ...paperStack(884, dTop, 5, 60),
+      ...(landed && !arriving ? form([950, dTop - 6], 0.04, 0.42) : []),
+    ],
+  );
+  if (done("patience")) p.push(tick(930));
+  // the hurry slips on the floor in front of the desk: one per press, piling up
+  for (let i = 0; i < Math.min(s.count, 24); i++)
+    p.push(
+      slip(
+        [
+          880 + hash(i, 4) * 300,
+          F2 - 8 - Math.floor(i / 8) * 9 - hash(i, 5) * 6,
+        ],
+        (hash(i, 6) - 0.5) * 1.4,
+        0.8,
+      ),
+    );
+  if (arriving) {
+    const k = ease(t / 1.2),
+      at: P = [lerp(1110, 1020, k), lerp(290, 306, k)];
+    p.push(speed([at[0] + 70, at[1] - 8], [at[0] + 10, at[1]], 3, 12));
+    p.push(...form(at, lerp(-0.6, -0.3, k), 0.6));
+  }
+  // STAPLING: pumping the stapler while the paperwork check runs
+  const pump = reviewing && !done("paperwork") ? alt() * 14 : 0;
+  atDesk(
+    p,
+    clerk(
+      [1320, back + pump * 0.3],
+      0.8,
+      {
+        hands: [
+          [-50, -120 + pump],
+          [44, -126 + pump],
+        ],
+        handAng: [Math.PI / 2, Math.PI / 2],
+        mouth: done("paperwork") ? "grin" : reviewing ? "yell" : "flat",
+        brows: "cross",
+        vest: G.deep,
+        lean: 0.06,
+      },
+      true,
+    ),
+    [
+      ...desk(1220, dTop, 250),
+      solid(
+        [
+          [
+            sm(
+              [
+                [1232, dTop],
+                [1232, dTop - 18],
+                [1460, dTop - 18],
+                [1460, dTop],
+              ],
+              true,
+              2,
+            ),
+            G.dark,
+          ],
+          [
+            sm(
+              [
+                [1240, dTop - 18],
+                [1250, dTop - 46 + pump * 0.6],
+                [1440, dTop - 58 + pump],
+                [1462, dTop - 46 + pump],
+                [1456, dTop - 26],
+                [1250, dTop - 18],
+              ],
+              true,
+              4,
+            ),
+            G.deep,
+          ],
+        ],
+        3.6,
+        [
+          {
+            pts: [
+              [1268, dTop - 30],
+              [1430, dTop - 44 + pump],
+            ],
+            w: 2.4,
+            col: G.light,
+          },
+        ],
+      ),
+    ],
+  );
+  if (done("paperwork")) p.push(tick(1280));
+  // GARY on his stool. He yells when you are expedited and salutes the stamp.
+  const mood =
+    s.expedited && reviewing
+      ? "yell"
+      : phase === "verified"
+        ? "salute"
+        : phase === "robot"
+          ? "calm"
+          : "glare";
+  const hop = mood === "yell" && !s.still ? alt() * 10 : 0;
+  p.push(
+    solid([[rect(1530, F2 - 64, 1600, F2 - 54), G.deep]], 3, [
+      {
+        pts: [
+          [1540, F2 - 54],
+          [1532, F2],
+        ],
+        w: 6,
+      },
+      {
+        pts: [
+          [1590, F2 - 54],
+          [1598, F2],
+        ],
+        w: 6,
+      },
+    ]),
+  );
+  p.push(...gary([1566, F2 - 64 - hop], 0.6, mood));
+
+  // ================================================ FLOOR 1 · reception, filing, sweeping
+  const r0 = F2 + 22;
+  p.push(
+    solid([[rect(XL + 6, r0, 380, F1), G.mid]], 3.4, [
+      { pts: rect(150, r0 + 40, 340, r0 + 150), w: 3, closed: true },
+    ]),
+  );
+  p.push(solid([[rect(380, r0, 404, F1), G.deep]], 3.4));
+  p.push(solid([[rect(380, r0 + 90, 404, r0 + 124), INK]], 2.4));
+  // the checkmark: drawn through the slot when the case opens, then held up as evidence
+  const pulling = phase === "opening" && t < 1.2,
+    kept = phase !== "ready" && phase !== "robot" && phase !== "verified";
+  const robot = phase === "robot";
+  p.push(
+    ...clerk(
+      [470, F1],
+      0.8,
+      pulling
+        ? {
+            hands: [
+              [-96, -100],
+              [34, -92],
+            ],
+            handAng: [Math.PI, 0.2],
+            look: -1,
+            mouth: "grin",
+            brows: "cross",
+            hat: "bowler",
+            vest: G.deep,
+          }
+        : kept
+          ? {
+              hands: [
+                [-30, -210],
+                [34, -92],
+              ],
+              handAng: [-1.4, 0.2],
+              look: 1,
+              mouth: "grin",
+              brows: "cross",
+              hat: "bowler",
+              vest: G.deep,
+            }
+          : {
+              hands: [
+                [-40, -90],
+                [40, -90],
+              ],
+              handAng: [Math.PI * 0.6, 0.4],
+              look: robot ? -1 : 0,
+              mouth: robot ? "grin" : "flat",
+              brows: "flat",
+              hat: "bowler",
+              vest: G.deep,
+            },
+    ),
+  );
+  if (pulling) {
+    const k = ease(t / 1.2),
+      x = lerp(320, 400, k);
+    p.push(
+      lines([
+        {
+          pts: [
+            [x - 34, r0 + 98],
+            [x - 8, r0 + 116],
+            [x + 28, r0 + 70],
+          ],
+          w: 9,
+          col: RED,
+        },
+      ]),
+    );
+  } else if (kept)
+    p.push(
+      lines([
+        {
+          pts: [
+            [430, F1 - 190],
+            [446, F1 - 172],
+            [478, F1 - 218],
+          ],
+          w: 9,
+          col: RED,
+        },
+      ]),
+    );
+  if (robot)
+    p.push(
+      solid([[rect(330, r0 + 86, 396, r0 + 134), G.white]], 2.6, [
+        {
+          pts: [
+            [340, r0 + 100],
+            [386, r0 + 100],
+          ],
+          w: 2.4,
+        },
+        {
+          pts: [
+            [340, r0 + 112],
+            [376, r0 + 112],
+          ],
+          w: 2.4,
+        },
+        {
+          pts: [
+            [340, r0 + 124],
+            [386, r0 + 124],
+          ],
+          w: 3,
+          col: RED,
+        },
+      ]),
+    );
+  // FILING: three cabinets; the clerk on the ladder holds one sheet per filed report
+  [590, 690, 790].forEach((x, i) =>
+    p.push(
+      solid(
+        [[rect(x, F1 - 220, x + 96, F1), G.mid]],
+        3.4,
+        [0, 1, 2, 3]
+          .flatMap(
+            (k) =>
+              [
+                {
+                  pts: rect(
+                    x + 10,
+                    F1 - 210 + k * 52,
+                    x + 86,
+                    F1 - 166 + k * 52,
+                  ),
+                  w: 2.6,
+                  closed: true,
+                },
+                {
+                  pts: [
+                    [x + 36, F1 - 190 + k * 52],
+                    [x + 60, F1 - 190 + k * 52],
+                  ] as P[],
+                  w: 4,
+                },
+              ] as { pts: P[]; w: number; closed?: boolean }[],
+          )
+          .concat(
+            i === 1 && s.reports.length === 4
+              ? [
+                  {
+                    pts: rect(x + 6, F1 - 214, x + 90, F1 - 170),
+                    w: 3,
+                    closed: true,
+                  },
+                ]
+              : [],
+          ),
+      ),
+    ),
+  );
+  p.push(
+    lines([
+      {
+        pts: [
+          [900, F1],
+          [960, F1 - 200],
+        ],
+        w: 6,
+      },
+      {
+        pts: [
+          [940, F1],
+          [1000, F1 - 200],
+        ],
+        w: 6,
+      },
+      ...[0, 1, 2, 3].map((k) => ({
+        pts: [
+          [905 + k * 14, F1 - 30 - k * 46],
+          [945 + k * 14, F1 - 30 - k * 46],
+        ] as P[],
+        w: 4,
+      })),
+    ]),
+  );
+  const sheets = Math.min(4, s.reports.length);
+  p.push(
+    ...clerk([960, F1 - 120], 0.66, {
+      hands: [
+        [-120, -150],
+        [-112, -128],
+      ],
+      handAng: [Math.PI * 0.95, Math.PI],
+      look: -1,
+      mouth: sheets === 4 ? "grin" : "flat",
+      brows: "flat",
+      hat: "visor",
+    }),
+  );
+  for (let i = 0; i < sheets; i++)
+    p.push(
+      solid(
+        [
+          [
+            rect(842 + i * 4, F1 - 232 - i * 4, 892 + i * 4, F1 - 196 - i * 4),
+            G.white,
+          ],
+        ],
+        2.6,
+      ),
+    );
+  // SWEEPING: a slip shoots from the tube on every hurry press; the burst is swept into one pile
+  if (s.hurryAge < 0.8 && live) {
+    const k = s.hurryAge / 0.8;
+    p.push(slip([lerp(1510, 1430, k), lerp(590, 700, k)], k * 4, 0.85));
+  }
+  const pileH = Math.min(70, 12 + s.count * 5);
+  if (s.count > 0)
+    p.push(
+      solid(
+        [
+          [
+            sm(
+              [
+                [1220, F1],
+                [1250, F1 - pileH * 0.75],
+                [1300, F1 - pileH],
+                [1350, F1 - pileH * 0.7],
+                [1380, F1],
+              ],
+              true,
+              4,
+            ),
+            G.white,
+          ],
+        ],
+        3.4,
+        [
+          {
+            pts: [
+              [1260, F1 - pileH * 0.45],
+              [1300, F1 - pileH * 0.6],
+            ],
+            w: 2.4,
+          },
+          {
+            pts: [
+              [1300, F1 - pileH * 0.3],
+              [1350, F1 - pileH * 0.45],
+            ],
+            w: 2.4,
+          },
+        ],
+      ),
+    );
+  const sweep = s.count > 0 && live ? alt() * 22 : 0;
+  p.push(
+    ...clerk([1440, F1], 0.8, {
+      hands: [
+        [-40 - sweep, -110],
+        [-70 - sweep, -70],
+      ],
+      handAng: [Math.PI * 0.7, Math.PI * 0.8],
+      look: -1,
+      mouth: s.expedited ? "yell" : "flat",
+      brows: "cross",
+      vest: G.deep,
+      lean: -0.08,
+    }),
+  );
+  p.push(
+    lines([
+      {
+        pts: [
+          [1400 - sweep * 0.8, F1 - 90],
+          [1348 - sweep, F1 - 6],
+        ],
+        w: 6,
+      },
+    ]),
+  );
+  p.push(
+    solid(
+      [
+        [
+          sm(
+            [
+              [1320 - sweep, F1],
+              [1336 - sweep, F1 - 24],
+              [1370 - sweep, F1 - 18],
+              [1376 - sweep, F1],
+            ],
+            true,
+            3,
+          ),
+          G.dark,
+        ],
+      ],
+      3,
+    ),
+  );
+
+  // ================================================ BASEMENT · the stamp vault
+  const cc: P = [1270, GROUND + 80],
+    counting = phase === "countdown";
+  const handA = counting
+    ? -Math.PI / 2 + ((6 - s.left) / 6) * Math.PI * 2
+    : -Math.PI / 2 + (s.still ? 0 : f * 0.05);
+  p.push(
+    solid([[ell(cc[0], cc[1], 50, 50), G.white]], 4, [
+      ...Array.from({ length: 12 }, (_, i) => {
+        const a = (i / 12) * Math.PI * 2;
+        return {
+          pts: [
+            [cc[0] + Math.cos(a) * 42, cc[1] + Math.sin(a) * 42],
+            [cc[0] + Math.cos(a) * 34, cc[1] + Math.sin(a) * 34],
+          ] as P[],
+          w: 3,
+        };
+      }),
+      {
+        pts: [cc, [cc[0] + Math.cos(handA) * 38, cc[1] + Math.sin(handA) * 38]],
+        w: 5,
+        col: RED,
+      },
+      { pts: [cc, [cc[0] + 20, cc[1] + 6]], w: 5 },
+    ]),
+  );
+  // the stamp's height: up, lowering through the countdown, down on THWUMP, then back up
+  const drop = counting
+    ? ease(clamp(1 - s.left / 6)) * 0.78
+    : phase === "verified"
+      ? t < 0.6
+        ? 1
+        : 1 - ease((t - 0.6) / 0.7) * 0.7
+      : 0;
+  // bt: the top of the stamp block. It hangs high, and lands on the certificate.
+  const bt = lerp(GROUND + 70, B0 - 64 - 46, drop);
+  const strain = counting ? -0.3 - wig(5) * 0.05 : -0.22;
+  p.push(
+    solid(
+      [
+        [ell(560, GROUND + 70, 34, 34), G.dark],
+        [rect(546, GROUND + 70, 574, B0), G.deep],
+      ],
+      3.6,
+      [{ pts: ell(560, GROUND + 70, 12, 12, 0, 12), w: 3, closed: true }],
+    ),
+  );
+  p.push(
+    lines([
+      {
+        pts: [
+          [560, GROUND + 36],
+          [1000, GROUND + 30],
+        ],
+        w: 4,
+      },
+      {
+        pts: [
+          [594, GROUND + 70],
+          [460, GROUND + 180],
+        ],
+        w: 4,
+      },
+    ]),
+  );
+  p.push(
+    ...clerk([440, B0], 0.74, {
+      hands: [
+        [30, -150],
+        [52, -170],
+      ],
+      handAng: [-0.7, -0.7],
+      look: 1,
+      mouth: counting ? "yell" : phase === "verified" ? "grin" : "flat",
+      brows: "cross",
+      sweat: counting,
+      lean: strain,
+    }),
+  );
+  p.push(
+    ...clerk([350, B0], 0.74, {
+      hands: [
+        [60, -120],
+        [80, -136],
+      ],
+      handAng: [-0.6, -0.6],
+      look: 1,
+      mouth: counting ? "yell" : phase === "verified" ? "grin" : "flat",
+      brows: "up",
+      vest: G.deep,
+      lean: strain - 0.08,
+    }),
+  );
+  p.push(
+    lines([
+      {
+        pts: [
+          [1000, GROUND + 30],
+          [1000, bt - 64],
+        ],
+        w: 4,
+      },
+    ]),
+  );
+  p.push(solid([[ell(1000, bt - 50, 18, 15), G.deep]], 3.6));
+  p.push(
+    solid(
+      [
+        [
+          sm(
+            [
+              [988, bt - 38],
+              [1012, bt - 38],
+              [1018, bt],
+              [982, bt],
+            ],
+            true,
+            3,
+          ),
+          G.dark,
+        ],
+      ],
+      3.6,
+    ),
+  );
+  // the table and what is on it: a certificate, unless it was shredded
+  const shredded = phase === "withdrawn";
+  p.push(
+    solid([[rect(870, B0 - 60, 1130, B0 - 46), G.deep]], 3.4, [
+      {
+        pts: [
+          [890, B0 - 46],
+          [890, B0],
+        ],
+        w: 7,
+      },
+      {
+        pts: [
+          [1110, B0 - 46],
+          [1110, B0],
+        ],
+        w: 7,
+      },
+    ]),
+  );
+  const held = phase === "verified" && t > 0.9;
+  if (!shredded && !held)
+    p.push(
+      solid(
+        [
+          [
+            sm(
+              [
+                [900, B0 - 62],
+                [1100, B0 - 66],
+                [1104, B0 - 60],
+                [898, B0 - 58],
+              ],
+              true,
+              3,
+            ),
+            G.white,
+          ],
+        ],
+        2.6,
+        [],
+      ),
+    );
+  p.push(
+    flat(
+      ell(1000, B0 - 62, 100 - drop * 40, 6, 0, 20),
+      "#000000",
+      0.18 + drop * 0.3,
+    ),
+  );
+  p.push(
+    solid(
+      [
+        [rect(904, bt, 1096, bt + 22), G.deep],
+        [rect(894, bt + 22, 1106, bt + 46), RED],
+      ],
+      3.8,
+    ),
+  );
+  if (phase === "verified" && t < 0.9)
+    p.push(
+      lines(
+        [
+          [-1, -0.3],
+          [1, -0.3],
+          [-1, 0.4],
+          [1, 0.4],
+        ].map(([dx, dy2]) => ({
+          pts: [
+            [1000 + dx * 130, B0 - 80 + dy2 * 40],
+            [1000 + dx * 190, B0 - 90 + dy2 * 80],
+          ] as P[],
+          w: 5,
+        })),
+      ),
+    );
+  // the certificate holder: terrified while it lowers, then he holds up the stamped result
+  const holder = clerk(
+    [1180, B0],
+    0.7,
+    held
+      ? {
+          hands: [
+            [-92, -150],
+            [92, -150],
+          ],
+          handAng: [Math.PI, 0],
+          look: -1,
+          mouth: "grin",
+          brows: "up",
+          hat: "none",
+          hair: "bald",
+        }
+      : {
+          hands: [
+            [-60, -90],
+            [-30, -110],
+          ],
+          handAng: [Math.PI, Math.PI * 1.1],
+          look: -1,
+          mouth: counting ? "o" : "flat",
+          brows: counting ? "up" : "flat",
+          sweat: counting,
+          hat: "none",
+          hair: "bald",
+        },
+  );
+  if (held) {
+    // the certificate faces us: paper, a border, and the red impression of the stamp
+    const cx = 1180,
+      cy = B0 - 102,
+      k = s.still ? 0 : wig(9) * 2;
+    atDesk(p, holder, [
+      solid(
+        [[rect(cx - 74, cy - 46 + k, cx + 74, cy + 46 + k), G.white]],
+        3.4,
+        [
+          {
+            pts: rect(cx - 64, cy - 36 + k, cx + 64, cy + 36 + k),
+            w: 2,
+            closed: true,
+          },
+          {
+            pts: [
+              [cx - 50, cy - 22 + k],
+              [cx + 10, cy - 22 + k],
+            ],
+            w: 3,
+          },
+          {
+            pts: [
+              [cx - 50, cy - 12 + k],
+              [cx - 4, cy - 12 + k],
+            ],
+            w: 2.4,
+          },
+        ],
+      ),
+      solid([[ell(cx + 24, cy + 10 + k, 34, 22, -0.18, 24), RED, 0.9]], 0, [
+        {
+          pts: ell(cx + 24, cy + 10 + k, 26, 15, -0.18, 20),
+          w: 2.4,
+          closed: true,
+          col: G.white,
+        },
+      ]),
+    ]);
+  } else p.push(...holder);
+  // the shredder, and its confetti on a withdrawal
+  p.push(
+    solid(
+      [
+        [rect(1380, B0 - 120, 1520, B0), G.dark],
+        [rect(1370, B0 - 136, 1530, B0 - 120), G.deep],
+      ],
+      3.6,
+      [
+        {
+          pts: [
+            [1400, B0 - 128],
+            [1500, B0 - 128],
+          ],
+          w: 5,
+        },
+        ...Array.from({ length: 6 }, (_, i) => ({
+          pts: [
+            [1396 + i * 22, B0 - 100],
+            [1396 + i * 22, B0 - 30],
+          ] as P[],
+          w: 2.4,
+        })),
+      ],
+    ),
+  );
+  const bits = shredded ? 18 : 3;
+  for (let i = 0; i < bits; i++) {
+    const k = shredded ? clamp(t / 1.6 + hash(i, 7) * 0.3) : 1,
+      x = 1450 + (hash(i, 8) - 0.5) * (shredded ? 380 * k : 200),
+      y = shredded
+        ? lerp(B0 - 140, B0 - 8, k) - Math.sin(Math.PI * k) * 120 * hash(i, 9)
+        : B0 - 8 - hash(i, 10) * 20,
+      a = hash(i, 11) * 6 + (s.still ? 0 : f * 0.3);
+    p.push(
+      solid(
+        [
+          [
+            rect(-3, -12, 3, 12).map(
+              ([px, py]) =>
+                [
+                  x + px * Math.cos(a) - py * Math.sin(a),
+                  y + px * Math.sin(a) + py * Math.cos(a),
+                ] as P,
+            ),
+            G.white,
+          ],
+        ],
+        2,
+      ),
+    );
+  }
+  // closed for the day: the lights go down
+  if (phase === "expired") p.push(flat(rect(0, 0, W, H), "#000000", 0.35));
+  return p;
+};
+
+// ---------------------------------------------------------------- the frame
+const layerOf = (env: Env, key: string): Layer => {
+  const w = Math.round(W * env.scale),
+    h = Math.round(H * env.scale),
+    k = `office:${key}:${w}x${h}`;
+  let L = env.cache.get(k) as Layer | undefined;
+  if (!L) {
+    L = env.canvas(w, h);
+    env.cache.set(k, L);
+  }
+  const c = L.ctx;
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.clearRect(0, 0, w, h);
+  c.setTransform(env.scale, 0, 0, env.scale, 0, 0);
+  return L;
+};
+export const draw = (ctx: Ctx, env: Env, shot: Shot) => {
+  const ps = scene(shot),
+    sch = schedule(ps),
+    fill = layerOf(env, "fill"),
+    ink = layerOf(env, "ink");
+  paintFills(fill.ctx, ps, sch.fill, 1);
+  inkCel(ink.ctx, ps, sch.ink, 1);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = "#f5f2e8";
+  ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  ctx.drawImage(fill.canvas as CanvasImageSource, 0, 0);
+  ctx.drawImage(ink.canvas as CanvasImageSource, 0, 0);
+  ctx.setTransform(env.scale, 0, 0, env.scale, 0, 0);
+  filmPrint(ctx, env, shot.still ? 0 : shot.frame % 24);
+};

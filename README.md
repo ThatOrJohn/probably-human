@@ -71,9 +71,17 @@ Start with cold and pigeon, the branches live December weather will actually pro
 
 ## Visual direction
 
-Draw a vintage machinery manual populated by overworked cartoon bureaucrats. Warm paper, uneven black ink, rubber-stamp red, government green, one absurdly oversized piece of equipment per desk. Keep the visitor's answer visible as it travels through the office. On phones, follow the active desk instead of shrinking the whole scene.
+The office is a 1930s rubber-hose cartoon, cut away from the side like a doll's house: black-and-white film with grain and boiling lines, and stamp red as the only colour. The form travels by pneumatic tube between floors. Each floor is a stage of the real workflow:
 
-- Prototype one expressive clerk and a stamp using [Anidoodle](https://github.com/alexgreensh/anidoodle) as an authoring aid. Try marker comic or risograph. Keep the resulting art local and reusable. If integration is slow, draw layered SVGs and animate them with CSS.
+- **Roof** — the weather desk. The balloon goes up while the weather is fetched.
+- **Floor 2** — the four inspectors (Exhibits, Meteorology, Patience, Stapling) and Gary from HR. A red tick marks each filed report. Hurry slips pile up at Patience and Gary yells when you are expedited.
+- **Floor 1** — reception takes your checkmark through the slot, the filing clerk holds one sheet per filed report, and a sweeper clears hurry slips.
+- **Basement** — the stamp lowers through the countdown and lands on your certificate. The shredder takes withdrawals.
+
+On phones the camera follows the active floor instead of shrinking the whole building. Reduced motion holds each pose: one drawing per change of state, no line boil.
+
+The scene is drawn in code on a canvas ([app/office/scene.ts](app/office/scene.ts), mounted by [app/office/stage.tsx](app/office/stage.tsx)) with a rubber-hose kit vendored from [Anidoodle](https://github.com/alexgreensh/anidoodle) under Apache-2.0. See [app/office/vendor/NOTICE](app/office/vendor/NOTICE); modified files say so in their headers. The same `scene()` is pure, so a given case state always draws the same picture. Checked locally in connected and simulated modes, at desktop and phone widths, on December 12, 2026. Reduced motion is not yet checked in a browser.
+
 - Give each station idle, working, retry and done poses. Let the clerk fidget during waits. A real completion event moves the paper onward. A retry uncrumples the same sheet.
 - Keep controls, verdict and status in semantic HTML. Support keyboard, touch, reduced motion and muted playback. Make the joke legible without color or audio.
 - Reveal the technical explanation on demand. The default view is the cartoon. The inspector pairs human-readable action, primitive, timestamp, attempt and outcome. Label simulated runs clearly.
