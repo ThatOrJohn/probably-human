@@ -74,13 +74,15 @@ Start with cold and pigeon, the branches live December weather will actually pro
 The office is a 1930s rubber-hose cartoon, cut away from the side like a doll's house: black-and-white film with grain and boiling lines, and stamp red as the only colour. The form travels by pneumatic tube between floors. Each floor is a stage of the real workflow:
 
 - **Roof** — the weather desk. The balloon goes up while the weather is fetched.
-- **Floor 2** — the four inspectors (Exhibits, Meteorology, Patience, Stapling) and Gary from HR. A red tick marks each filed report. Hurry slips pile up at Patience and Gary yells when you are expedited.
+- **Floor 2** — the four inspectors (Exhibits, Meteorology, Patience, Stapling) and Gary from HR. Hurry slips pile up at Patience and Gary yells when you are expedited.
 - **Floor 1** — reception takes your checkmark through the slot, the filing clerk holds one sheet per filed report, and a sweeper clears hurry slips.
 - **Basement** — the stamp lowers through the countdown and lands on your certificate. The shredder takes withdrawals.
 
 Whoever the workflow is waiting on works frantically under a spotlight, and the rest of the office goes dark and goofs off: dozing, reading the paper behind a raised newspaper, sipping coffee, whistling, playing with a yo-yo or throwing paper planes. An inspector joins in as soon as their report is filed. On a verdict the lights come up and the whole office cheers.
 
-On desktop the picture keeps a fixed size and position, and the form scrolls in its own panel. On phones the camera follows the active floor instead of shrinking the whole building. Reduced motion holds each pose: one drawing per change of state, no line boil.
+A label on each station names it and says what it is doing right now. A working label is red and names the Inngest feature behind the work, a filed report gets a check mark, and a station on break says what the staff are doing instead. A "Now" line under the picture says the same in one sentence. Labels and the caption are HTML over the canvas, so the text stays crisp at any size.
+
+On desktop the picture sits at the top beside the form and keeps a fixed size and position. The form tightens after the verdict to fit a laptop screen, and scrolls in its own panel if it still does not fit. On phones the camera follows the active floor instead of shrinking the whole building. Reduced motion holds each pose: one drawing per change of state, no line boil.
 
 The scene is drawn in code on a canvas ([app/office/scene.ts](app/office/scene.ts), mounted by [app/office/stage.tsx](app/office/stage.tsx)) with a rubber-hose kit vendored from [Anidoodle](https://github.com/alexgreensh/anidoodle) under Apache-2.0. See [app/office/vendor/NOTICE](app/office/vendor/NOTICE); modified files say so in their headers. The same `scene()` is pure, so a given case state always draws the same picture. Checked locally in connected and simulated modes, at desktop and phone widths, on December 12, 2026. Reduced motion is not yet checked in a browser.
 

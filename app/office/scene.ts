@@ -125,23 +125,13 @@ const hash = (i: number, k: number) => {
   return x - Math.floor(x);
 };
 
-export const scene = (s: Shot): { parts: Part[]; spots: Spot[] } => {
-  const f = s.still ? 0 : s.frame,
-    wig = (k: number) => (s.still ? 0 : Math.sin(f * 1.7 + k)),
-    alt = (k = 0) => (s.still ? 0 : (Math.floor(f / 2) + k) % 2);
-  reseed(1 + (s.still ? 0 : (f % 3) * 977)); // line boil: three drawings, cycled
-  const { phase, t } = s;
-  const live = phase !== "ready" && phase !== "expired";
-  const reviewing = phase === "review";
-  const done = (d: Desk) => s.reports.includes(d);
-  const p: Part[] = [];
-  const spots: Spot[] = [];
-
-  // ------------------------------------------------ who is on the clock
-  // Whoever the workflow is waiting on works flat out under a light. Everyone else goofs off.
-  const counting = phase === "countdown";
-  const cheering = phase === "verified" && t > 0.9;
-  const on: Record<Who, boolean> = {
+// Who the workflow is waiting on right now. Shared by the drawing and the station labels.
+export const shift = (s: Shot): Record<Who, boolean> => {
+  const { phase, t } = s,
+    reviewing = phase === "review",
+    counting = phase === "countdown",
+    done = (d: Desk) => s.reports.includes(d);
+  return {
     weather: phase === "opening",
     balloon: phase === "opening",
     exhibits: reviewing && !done("answer"),
@@ -159,6 +149,178 @@ export const scene = (s: Shot): { parts: Part[]; spots: Spot[] } => {
     winchB: counting || (phase === "verified" && t < 0.9),
     holder: counting || (phase === "verified" && t <= 0.9),
   };
+};
+
+export type Tag = {
+  id: string;
+  name: string;
+  x: number; // building coordinates of the label's top centre
+  y: number;
+  state: "working" | "done" | "idle" | "party";
+  note: string; // what they are doing, in words
+  via?: string; // the Inngest feature behind the work
+};
+// The station labels drawn over the picture, so you can read who is doing what.
+export const roster = (s: Shot): Tag[] => {
+  const on = shift(s),
+    { phase, t } = s,
+    done = (d: Desk) => s.reports.includes(d),
+    party = phase === "verified" && t > 0.9,
+    closed = phase === "expired";
+  const tag = (
+    id: string,
+    name: string,
+    x: number,
+    y: number,
+    working: boolean,
+    busy: string,
+    idle: string,
+    via?: string,
+    filed?: boolean,
+  ): Tag =>
+    party
+      ? { id, name, x, y, state: "party", note: "celebrating" }
+      : closed
+        ? { id, name, x, y, state: "idle", note: "gone home" }
+        : working
+          ? { id, name, x, y, state: "working", note: busy, via }
+          : filed
+            ? { id, name, x, y, state: "done", note: "report filed · " + idle }
+            : { id, name, x, y, state: "idle", note: idle };
+  const desk = (d: Desk) => phase === "review" && done(d);
+  const reception =
+    phase === "ready"
+      ? "waiting for your tick"
+      : phase === "opening"
+        ? "confiscating your checkmark"
+        : phase === "question"
+          ? "waiting for your answer"
+          : "issuing a robot receipt";
+  return [
+    tag(
+      "weather",
+      "Weather desk",
+      330,
+      6,
+      on.weather,
+      "fetching the weather",
+      "coffee break",
+      "invoke · throttle",
+    ),
+    tag(
+      "exhibits",
+      "Exhibits",
+      290,
+      414,
+      on.exhibits,
+      "examining Exhibit A",
+      "reading the paper",
+      "fan-out · concurrency",
+      desk("answer"),
+    ),
+    tag(
+      "meteorology",
+      "Meteorology",
+      610,
+      414,
+      on.meteorology,
+      "checking the weather sample",
+      "asleep",
+      "fan-out · concurrency",
+      desk("weather"),
+    ),
+    tag(
+      "patience",
+      "Patience",
+      950,
+      414,
+      on.patience,
+      s.count ? "counting your hurry slips" : "measuring your patience",
+      "yo-yo practice",
+      "fan-out · concurrency",
+      desk("patience"),
+    ),
+    tag(
+      "stapling",
+      "Stapling",
+      1320,
+      414,
+      on.stapling,
+      "stapling your paperwork",
+      "paper planes",
+      "fan-out · concurrency",
+      desk("paperwork"),
+    ),
+    tag(
+      "reception",
+      "Reception",
+      330,
+      530,
+      on.reception,
+      reception,
+      "whistling",
+      phase === "question" ? "wait for event" : undefined,
+    ),
+    tag(
+      "filing",
+      "Filing",
+      740,
+      530,
+      on.filing,
+      "filing reports together",
+      "dozing on the ladder",
+      "batch",
+    ),
+    tag(
+      "sweeper",
+      "Hurry slips",
+      1360,
+      530,
+      on.sweeper,
+      "sweeping up your hurry slips",
+      "whistling",
+      "debounce · priority",
+    ),
+    tag(
+      "vault",
+      "Stamp vault",
+      760,
+      806,
+      on.winchA,
+      phase === "countdown" ? "lowering the stamp" : "THWUMP",
+      "on break",
+      "sleep · cancel",
+    ),
+    tag(
+      "shredder",
+      "Shredder",
+      1450,
+      806,
+      phase === "withdrawn",
+      "shredding your application",
+      "idle",
+      "cancel",
+    ),
+  ];
+};
+
+export const scene = (s: Shot): { parts: Part[]; spots: Spot[] } => {
+  const f = s.still ? 0 : s.frame,
+    wig = (k: number) => (s.still ? 0 : Math.sin(f * 1.7 + k)),
+    alt = (k = 0) => (s.still ? 0 : (Math.floor(f / 2) + k) % 2);
+  reseed(1 + (s.still ? 0 : (f % 3) * 977)); // line boil: three drawings, cycled
+  const { phase, t } = s;
+  const live = phase !== "ready" && phase !== "expired";
+  const reviewing = phase === "review";
+  const done = (d: Desk) => s.reports.includes(d);
+  const p: Part[] = [];
+  const spots: Spot[] = [];
+
+  // ------------------------------------------------ who is on the clock
+  // Whoever the workflow is waiting on works flat out under a light. Everyone else goofs off.
+  const counting = phase === "countdown";
+  const cheering = phase === "verified" && t > 0.9;
+  const on = shift(s);
   const papers: Partial<Record<Who, boolean>> = {
     exhibits: true,
     meteorology: true,
@@ -906,18 +1068,6 @@ export const scene = (s: Shot): { parts: Part[]; spots: Spot[] } => {
   const dTop = F2 - 96,
     back = dTop + 52,
     work = (k: number): number => (reviewing ? wig(k) * 8 : 0);
-  const tick = (x: number) =>
-    solid([], 0, [
-      {
-        pts: [
-          [x - 22, dTop - 150],
-          [x - 6, dTop - 130],
-          [x + 26, dTop - 178],
-        ],
-        w: 9,
-        col: RED,
-      },
-    ]);
   // EXHIBITS
   const exhibitPose: ClerkPose = {
     hands: [
@@ -986,7 +1136,6 @@ export const scene = (s: Shot): { parts: Part[]; spots: Spot[] } => {
       },
     ]),
   ]);
-  if (done("answer")) p.push(tick(230));
   // METEOROLOGY: the needle swings while he taps it
   const needle = reviewing && !done("weather") ? -0.45 + wig(2) * 0.5 : -0.45;
   atDesk(
@@ -1040,7 +1189,6 @@ export const scene = (s: Shot): { parts: Part[]; spots: Spot[] } => {
       ),
     ],
   );
-  if (done("weather")) p.push(tick(580));
   // PATIENCE: the form arrives here. Startled while it flies in, then counting your hurry slips.
   const arriving = reviewing && t < 1.4,
     landed = reviewing || phase === "countdown";
@@ -1125,7 +1273,6 @@ export const scene = (s: Shot): { parts: Part[]; spots: Spot[] } => {
       ...(landed && !arriving ? form([950, dTop - 6], 0.04, 0.42) : []),
     ],
   );
-  if (done("patience")) p.push(tick(930));
   // the hurry slips on the floor in front of the desk: one per press, piling up
   for (let i = 0; i < Math.min(s.count, 24); i++)
     p.push(
@@ -1212,7 +1359,6 @@ export const scene = (s: Shot): { parts: Part[]; spots: Spot[] } => {
       ),
     ],
   );
-  if (done("paperwork")) p.push(tick(1280));
   // GARY on his stool. He yells when you are expedited and salutes the stamp.
   const mood =
     s.expedited && reviewing
@@ -1937,7 +2083,7 @@ export const draw = (ctx: Ctx, env: Env, shot: Shot) => {
   if (spots.length) {
     // the lights come down over a third of a second when the phase changes
     const k = shot.still ? 1 : Math.min(1, shot.t / 0.35);
-    dimOutside(ctx, env, spots, 0.5 * k);
+    dimOutside(ctx, env, spots, 0.6 * k);
   }
   ctx.setTransform(env.scale, 0, 0, env.scale, 0, 0);
   filmPrint(ctx, env, shot.still ? 0 : shot.frame % 24);

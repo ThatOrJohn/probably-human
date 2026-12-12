@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Case } from "../case";
 import type { Env, Layer } from "./vendor/core";
-import { draw, H, W, type Desk, type Shot } from "./scene";
+import { draw, H, roster, W, type Desk, type Shot, type Tag } from "./scene";
 
 const FPS = 12;
 const desks: Desk[] = ["answer", "weather", "patience", "paperwork"];
@@ -51,6 +51,12 @@ export function Stage({
   const phaseAt = useRef({ phase: file.phase, at: 0 });
   const hurry = useRef({ count: 0, at: -Infinity });
   const [narrow, setNarrow] = useState(false);
+  // the labels follow the clock even after the case ends and the page stops ticking
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setTick((n) => n + 1), 250);
+    return () => clearInterval(id);
+  }, []);
   const [still, setStill] = useState(false);
 
   // timestamps for the animation: when the phase began, when the last hurry slip arrived
@@ -193,12 +199,47 @@ export function Stage({
         width: ZOOM * 100 + "%",
       }
     : undefined;
+  const tags = roster(shotFor(0, at));
   return (
-    <div className={"stage" + (narrow ? " narrow" : "")} ref={box}>
-      <div className="camera" style={pan}>
-        <canvas ref={canvas} aria-hidden />
-        {children}
+    <>
+      <div className={"stage" + (narrow ? " narrow" : "")} ref={box}>
+        <div className="camera" style={pan}>
+          <canvas ref={canvas} aria-hidden />
+          <ul className="tags" aria-hidden>
+            {tags.map((g) => (
+              <li
+                key={g.id}
+                className={"tag " + g.state}
+                style={{
+                  left: ((g.x / W) * 100).toFixed(2) + "%",
+                  top: ((g.y / H) * 100).toFixed(2) + "%",
+                }}
+              >
+                <b>{g.state === "done" ? "✓ " + g.name : g.name}</b>
+                <span>{g.note}</span>
+                {g.via && <i>{g.via}</i>}
+              </li>
+            ))}
+          </ul>
+          {children}
+        </div>
       </div>
-    </div>
+      <p className="now">
+        <b>Now</b> {caption(file.phase, tags)}
+      </p>
+    </>
   );
+}
+
+// One sentence on what the office is doing, from the same roster as the labels.
+function caption(phase: Case["phase"], tags: Tag[]) {
+  if (tags.some((g) => g.state === "party"))
+    return "Stamped. The whole office is celebrating.";
+  if (phase === "expired") return "The office has closed for the day.";
+  const busy = tags.filter((g) => g.state === "working");
+  if (busy.length)
+    return busy.map((g) => g.name + ": " + g.note).join(" · ") + ".";
+  if (phase === "review")
+    return "Every report is filed. Everyone is waiting for the evidence window to close.";
+  return "Nobody is working. As usual.";
 }
