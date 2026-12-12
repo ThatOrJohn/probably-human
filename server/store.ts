@@ -3,14 +3,20 @@ import { fresh, type Case, type Sample } from "../app/case";
 
 const globalDb = globalThis as typeof globalThis & {
   office?: ReturnType<typeof postgres>;
+  officeUrl?: string;
 };
 function db() {
-  const url = process.env.DATABASE_URL;
+  const url = process.env.DATABASE_URL_POOLED || process.env.DATABASE_URL;
   if (!url) throw new Error("Office database not configured");
+  if (globalDb.office && globalDb.officeUrl !== url) {
+    void globalDb.office.end({ timeout: 5 });
+    globalDb.office = undefined;
+  }
+  globalDb.officeUrl = url;
   return (globalDb.office ??= postgres(url, {
     max: 4,
     prepare: false,
-    connect_timeout: 4,
+    connect_timeout: 10,
   }));
 }
 export type FileRow = {

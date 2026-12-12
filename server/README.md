@@ -3,8 +3,10 @@
 Install dependencies with `npm ci`. Use a dedicated PostgreSQL database and copy [.env.example](../.env.example) to `.env.local`. Set `DATABASE_URL` and keep `NEXT_PUBLIC_OFFICE=1` and `INNGEST_DEV=1` for local development. Apply [schema.sql](schema.sql) with a role allowed to create the table.
 
 ```sh
-node --env-file=.env.local --input-type=module -e 'import postgres from "postgres";const sql=postgres(process.env.DATABASE_URL);await sql.file("server/schema.sql");await sql.end()'
+npm run db:setup
 ```
+
+For Neon, use the direct connection string for `DATABASE_URL` and the pooled connection string for `DATABASE_URL_POOLED`. The setup command applies the schema directly and tests the runtime connection using a temporary row. Local Postgres only needs `DATABASE_URL`.
 
 Run these commands in separate terminals.
 
@@ -21,7 +23,7 @@ Run `node tests/office.mjs` while both services are up. The [smoke test](../test
 
 - In the [workflow](functions.ts), the honest robot ends with a deliberate non-retriable error. Its receipt is already saved. There should be no weather invocation for that run.
 - Compare the heat and current-weather runs. Look for the invoked weather function, the question checkpoint, matching answer waits, review sleep and final stamp delay. The heat case is withdrawn during the delay. Its record must still be withdrawn after the other case is verified.
-- The [case endpoint](../app/api/cases/route.ts) checks a per-tab secret and saves commands before publishing events. The test replays one hurry command and checks that only one slip is recorded. Refresh a browser tab during review to check restoration. The case expires after 24 hours and hourly cleanup removes expired records.
+- The [case endpoint](../app/api/cases/route.ts) checks a per-tab secret and saves commands before publishing events. The test replays one hurry command and checks that only one slip is recorded. Refresh a browser tab during review to check restoration. The case expires after 24 hours and daily cleanup at 05:00 UTC removes expired records.
 - The [clerk](clerk.ts) uses an [Inngest experiment](https://www.inngest.com/docs/agent-evals/experiments) and submits a binary fidelity score with the selected experiment reference. Without a model, the separate template-check experiment only exercises the SDK. For AI runs set `OLLAMA_MODEL` to an installed local model, start Ollama on port 11434 and restart Next.js. Inspect the paperwork for the variant and submission result. Provider failures use a template and skip scoring. Inspect the Inngest dashboard separately to verify attribution.
 
 This is a local prototype. Do not expose the development server publicly. Before deploying, configure hosted credentials, rate limits, provider budgets and a durable event relay for abandoned requests. The current handoff retries on the next client request. Restarting the in-memory Inngest dev server loses pending runs.

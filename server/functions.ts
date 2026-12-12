@@ -172,7 +172,7 @@ const verify = office.createFunction(
   },
 );
 const cleanup = office.createFunction(
-  { id: "expire", triggers: [{ cron: "0 * * * *" }] },
+  { id: "expire", triggers: [{ cron: "0 5 * * *" }] },
   async ({ step }) => step.run("purge", purge),
 );
 export const functions = [verify, weather, cleanup];
