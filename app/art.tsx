@@ -174,7 +174,13 @@ const drawings: Record<string, React.ReactNode> = {
   Envelope: <path d="M9 16h62v42H9ZM9 16l31 25 31-25" />,
   Water: <path fill="#a0cbcc" d="M12 40q9-6 18 0t18 0 18 0l-5 21H17Z" />,
 };
-export function Exhibit({ name }: { name: string }) {
+export function Exhibit({
+  name,
+  disguised = false,
+}: {
+  name: string;
+  disguised?: boolean;
+}) {
   return (
     <svg
       aria-hidden
@@ -186,6 +192,14 @@ export function Exhibit({ name }: { name: string }) {
       strokeLinejoin="round"
     >
       {drawings[name]}
+      {disguised && (
+        <g fill="currentColor" strokeWidth="1.8">
+          <path d="M35 16l36-5-1 3-34 5Zm7-2 1-10 18-2 3 10Z" />
+          <path fill="#e56645" d="M43 10l19-2 1 4-21 3Z" />
+          <path d="M41 22l29-4q2 11-7 8l-3-5q0 10-10 7l-3-6Z" />
+          <path d="M63 31q-4-4-9 1l-5 1q6 6 14 0 7 6 13-1-5 2-8-1t-5 0" />
+        </g>
+      )}
     </svg>
   );
 }

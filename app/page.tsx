@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useOffice, connected } from "./use-office";
+import { Inspector } from "./inspector";
 import { Clerk, Exhibit, Robot, Seal, Weather } from "./art";
 import { samples, findings, type Case, type Sample } from "./case";
 
@@ -23,6 +24,7 @@ function Certificate({ file }: { file: Case }) {
     "Exhibit A · " + item,
     gag,
     patience,
+    "Signed by G. Pigeon, Authorized Human",
     "Valid for 24 hours or until suspicious behavior resumes.",
     connected
       ? "Fictional score · Inngest case"
@@ -30,7 +32,7 @@ function Certificate({ file }: { file: Case }) {
   ];
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="940" height="550">
     <rect width="100%" height="100%" fill="#fff6de"/><rect x="16" y="16" width="908" height="518" fill="none" stroke="#20463a" stroke-width="4"/>
-    ${lines.map((line, i) => `<text x="470" y="${82 + i * 51}" text-anchor="middle" font-family="monospace" font-size="${i === 2 ? 34 : 19}" fill="${i === 2 ? "#ae3825" : "#20463a"}">${line}</text>`).join("")}</svg>`;
+    ${lines.map((line, i) => `<text x="470" y="${66 + i * 46}" text-anchor="middle" font-family="monospace" font-size="${i === 2 ? 34 : 19}" fill="${i === 2 ? "#ae3825" : "#20463a"}">${line}</text>`).join("")}</svg>`;
   return (
     <section>
       <h2 className="verdict">
@@ -40,6 +42,9 @@ function Certificate({ file }: { file: Case }) {
         Exhibit A · {item}. {gag}
       </p>
       <p>{patience}</p>
+      <div className="signature">
+        G. Pigeon <small>Authorized human</small>
+      </div>
       <small>
         Fictional score · Valid for 24 hours or until suspicious behavior
         resumes.
@@ -94,11 +99,44 @@ export default function Home() {
     phase,
   );
   const reviewing = phase === "review" || phase === "countdown";
+  const seconds = Math.max(0, Math.ceil((deadline - now) / 1000));
   const pigeon = moved ? 5 : 1;
   const item = weather.choices[answer]?.[0];
   return (
     <main>
       <article>
+        <div className="folder" aria-hidden>
+          <span>
+            {finished
+              ? "Closed"
+              : phase === "ready"
+                ? "Pending"
+                : "Under review"}
+          </span>
+        </div>
+        <aside className="memo" aria-hidden>
+          <strong>Staff memo</strong>
+          1. Ask if human.
+          <br />
+          2. If yes, ask
+          <br />
+          <em>harder.</em>
+          <svg
+            viewBox="0 0 90 64"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="3"
+            strokeLinecap="round"
+          >
+            <path d="M34 18L28 9m-3-1q-6-2-2-6t6 2-4 4M17 23q21-8 48-8l4 32-50 6-2-30M12 33l-4 2 2 9 7-1m51-18 6-1 1 9-6 2M29 32l1 3m21-6 1 3m-19 13q9-9 18-3M25 59l6-6m25-3 8 8M79 16l6-6m-16 1 2-7" />
+          </svg>
+          <i className="pencil" />
+        </aside>
+        <Inspector
+          key={phase + "-" + count + moved + sample}
+          file={file}
+          seconds={seconds}
+        />
         <div className="clip" aria-hidden />
         <header>
           <div>
@@ -225,18 +263,33 @@ export default function Home() {
             {phase === "opening" && <h2>We’ll be the judge of that.</h2>}
             {phase === "robot" && (
               <>
-                <Robot />
-                <h2>Honest robot receipt</h2>
+                <div className="receipt">
+                  <Robot />
+                  <h2>Honest robot receipt</h2>
+                  <small>
+                    Humanity ........ 0.00
+                    <br />
+                    Honesty ........ 100.00
+                    <br />
+                    Tax ............. 0.00
+                  </small>
+                  <strong>NO REFUNDS</strong>
+                </div>
                 <p>
-                  Thank you for your candor. We’ve saved a considerable amount
-                  of paper.
+                  Thank you for your honesty. Please take a number and wait for
+                  your firmware to be called.
                 </p>
               </>
             )}
             {phase === "withdrawn" && (
               <>
+                <div className="shreds" aria-hidden>
+                  {Array.from({ length: 12 }, (_, i) => (
+                    <i key={i} />
+                  ))}
+                </div>
                 <h2>Application shredded.</h2>
-                <p>We have no recollection of this conversation.</p>
+                <p>Your request to be forgotten has been saved indefinitely.</p>
               </>
             )}
             {phase === "question" && (
@@ -280,12 +333,7 @@ export default function Home() {
                 <h2>
                   {phase === "review"
                     ? "Examining the evidence…"
-                    : "Stamping in " +
-                      Math.max(
-                        0,
-                        Math.min(6, Math.ceil((deadline - now) / 1000)),
-                      ) +
-                      " s"}
+                    : "Stamping in " + Math.max(0, Math.min(6, seconds)) + " s"}
                 </h2>
               </>
             )}
@@ -305,9 +353,9 @@ export default function Home() {
                     onClick={(e) => {
                       if (sample === "mild" && i !== pigeon) {
                         tell(
-                          "That’s a very convincing " +
-                            name.toLowerCase() +
-                            ". Try again.",
+                          name === "Cloud"
+                            ? "That’s a cloud. No bones. Try again."
+                            : "That’s an envelope. It only flies first class.",
                         );
                         return;
                       }
@@ -323,14 +371,19 @@ export default function Home() {
                       });
                     }}
                   >
-                    <Exhibit name={name} />
+                    <Exhibit
+                      name={name}
+                      disguised={moved && name === "Pigeon"}
+                    />
                     {name}
                   </button>
                 ))}
               </div>
               <div role="status">
                 {notice ||
-                  (moved ? "The witness has moved. Select it again." : "")}
+                  (moved
+                    ? "The witness has fled. Select the pigeon again."
+                    : "")}
               </div>
             </>
           )}
