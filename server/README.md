@@ -49,7 +49,7 @@ Run the following from the repository root with the local servers running. Each 
 
 The supplemental priority review does not count toward the four required reports. The final assessment reads the frozen slip count after the evidence deadline.
 
-A report can land just after the evidence deadline. Inspections run one at a time per case, and an expedited review takes the slot first. The [workflow](functions.ts) then waits for the dossier event in two-second windows, rechecking storage after each, and fails the step into Inngest's retry only after about eight seconds. Before this change the snapshot failed at once. On December 12, 2026, a production case with four hurry slips filed its last report 0.7 seconds late and then sat for 32 seconds in retry backoff. With the change, a local case with four hurry slips reached its verdict 25 seconds after the checkbox.
+A report can land just after the evidence deadline. Inspections run one at a time per case, and an expedited review takes the slot first. The [workflow](functions.ts) then waits for the dossier event in two-second windows, rechecking storage after each, and fails the step into Inngest's retry only after about eight seconds. Before this change the snapshot failed at once. On December 12, 2026, a production case with four hurry slips filed its last report 0.7 seconds late and then sat for 32 seconds in retry backoff. After the change, a production case with four hurry slips filed its last report 4.4 seconds late, and the workflow continued 0.5 seconds later. That case reached its verdict 27 seconds after the checkbox.
 
 ## Admission limits
 
