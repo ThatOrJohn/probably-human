@@ -26,6 +26,7 @@ import {
   lines,
   mouth,
   paperStack,
+  place,
   qb,
   rect,
   RED,
@@ -50,6 +51,37 @@ const XL = 110,
   XR = 1644;
 
 export type Desk = "answer" | "weather" | "patience" | "paperwork";
+// a pool of light on whoever is on the clock: an ellipse in building coordinates
+export type Spot = { x: number; y: number; rx: number; ry: number };
+type Who =
+  | "weather"
+  | "balloon"
+  | "exhibits"
+  | "meteorology"
+  | "patience"
+  | "stapling"
+  | "reception"
+  | "filing"
+  | "sweeper"
+  | "winchA"
+  | "winchB"
+  | "holder";
+// what each clerk does when nobody needs them
+type Gag = "coffee" | "doze" | "paper" | "sleep" | "yoyo" | "plane" | "whistle";
+const gags: Record<Who, Gag> = {
+  weather: "coffee",
+  balloon: "doze",
+  exhibits: "paper",
+  meteorology: "sleep",
+  patience: "yoyo",
+  stapling: "plane",
+  reception: "whistle",
+  filing: "doze",
+  sweeper: "whistle",
+  winchA: "paper",
+  winchB: "doze",
+  holder: "coffee",
+};
 export type Shot = {
   phase: Phase;
   t: number; // seconds since this phase began
@@ -93,7 +125,7 @@ const hash = (i: number, k: number) => {
   return x - Math.floor(x);
 };
 
-export const scene = (s: Shot): Part[] => {
+export const scene = (s: Shot): { parts: Part[]; spots: Spot[] } => {
   const f = s.still ? 0 : s.frame,
     wig = (k: number) => (s.still ? 0 : Math.sin(f * 1.7 + k)),
     alt = (k = 0) => (s.still ? 0 : (Math.floor(f / 2) + k) % 2);
@@ -103,6 +135,372 @@ export const scene = (s: Shot): Part[] => {
   const reviewing = phase === "review";
   const done = (d: Desk) => s.reports.includes(d);
   const p: Part[] = [];
+  const spots: Spot[] = [];
+
+  // ------------------------------------------------ who is on the clock
+  // Whoever the workflow is waiting on works flat out under a light. Everyone else goofs off.
+  const counting = phase === "countdown";
+  const cheering = phase === "verified" && t > 0.9;
+  const on: Record<Who, boolean> = {
+    weather: phase === "opening",
+    balloon: phase === "opening",
+    exhibits: reviewing && !done("answer"),
+    meteorology: reviewing && !done("weather"),
+    patience: reviewing && (!done("patience") || s.hurryAge < 1.5),
+    stapling: reviewing && !done("paperwork"),
+    reception:
+      phase === "ready" ||
+      phase === "question" ||
+      phase === "robot" ||
+      (phase === "opening" && t < 1.6),
+    filing: (reviewing && s.reports.length > 0) || (counting && t < 1.5),
+    sweeper: phase !== "expired" && s.hurryAge < 3,
+    winchA: counting || (phase === "verified" && t < 0.9),
+    winchB: counting || (phase === "verified" && t < 0.9),
+    holder: counting || (phase === "verified" && t <= 0.9),
+  };
+  const papers: Partial<Record<Who, boolean>> = {
+    exhibits: true,
+    meteorology: true,
+    patience: true,
+    stapling: true,
+    filing: true,
+    weather: true,
+  };
+  const beat = (k: number) => (s.still ? 0 : (f + k) % 2 ? 1 : -1);
+  // Z's rising off a sleeper; music notes off a whistler; steam off a cup
+  const zzz = (at: P, sc: number) => {
+    for (let k = 0; k < 3; k++) {
+      const ph = (((s.still ? 0 : f) / 24 + k / 3) % 1) as number,
+        z = (8 + ph * 12) * sc * 1.6,
+        x = at[0] + ph * 50 * sc,
+        y = at[1] - ph * 90 * sc;
+      p.push(
+        lines([
+          {
+            pts: [
+              [x, y],
+              [x + z, y],
+              [x, y + z],
+              [x + z, y + z],
+            ],
+            w: 3,
+          },
+        ]),
+      );
+    }
+  };
+  const notes = (at: P, sc: number) => {
+    for (let k = 0; k < 2; k++) {
+      const ph = ((s.still ? 0 : f) / 18 + k / 2) % 1,
+        x = at[0] + (30 + ph * 40) * sc + Math.sin(ph * 9) * 6,
+        y = at[1] - ph * 80 * sc;
+      p.push(
+        solid([[ell(x, y, 6, 5, -0.4, 10), INK]], 2, [
+          {
+            pts: [
+              [x + 5, y],
+              [x + 5, y - 20],
+              [x + 13, y - 14],
+            ],
+            w: 2.6,
+          },
+        ]),
+      );
+    }
+  };
+  const steam = (at: P) => {
+    const ph = s.still ? 0 : (f % 12) / 12;
+    p.push(
+      lines(
+        [0, 12].map((dx) => ({
+          pts: qb(
+            [at[0] + dx, at[1]],
+            [at[0] + dx + (ph > 0.5 ? 8 : -8), at[1] - 14],
+            [at[0] + dx, at[1] - 28],
+          ),
+          w: 2.2,
+        })),
+      ),
+    );
+  };
+  // the paper plane: one stapler's worth of boredom, looping round floor 2
+  const plane = (c: P, rx: number, ry: number) => {
+    const a = (s.still ? 0.8 : f * 0.11) % (Math.PI * 2),
+      x = c[0] + Math.cos(a) * rx,
+      y = c[1] + Math.sin(a) * ry,
+      dir = -Math.sin(a) * rx >= 0 ? 1 : -1;
+    const pts: P[] = [
+      [x + dir * 34, y],
+      [x - dir * 26, y - 14],
+      [x - dir * 14, y],
+      [x - dir * 26, y + 10],
+    ];
+    p.push(
+      solid([[pts, G.white]], 2.4, [
+        {
+          pts: [
+            [x + dir * 34, y],
+            [x - dir * 14, y],
+          ],
+          w: 1.8,
+        },
+      ]),
+    );
+  };
+  // A clerk: their working pose when on the clock, a gag when not, a cheer on a verdict.
+  const act = (
+    who: Who,
+    o: P,
+    sc: number,
+    pose: ClerkPose,
+    behind = false,
+  ): Part[] => {
+    const lean = pose.lean ?? 0;
+    const L = (pts: P[]) => place(pts, o, sc, lean);
+    const head = L([[4, -176]])[0];
+    if (on[who] && who !== "holder") {
+      // frantic: hands on ones, sweat, papers flying off the desk, effort lines by the head
+      const hands = pose.hands.map(([x, y], i) => [
+        x + beat(i) * 6,
+        y + beat(i + 1) * 12,
+      ]) as [P, P];
+      const parts = clerk(o, sc, { ...pose, hands, sweat: true }, behind);
+      const extra: Part[] = [];
+      if (papers[who])
+        for (let k = 0; k < 2; k++) {
+          const ph = s.still ? 0.4 : ((f + k * 6) % 12) / 12,
+            side = k ? 1 : -1;
+          extra.push(
+            slip(
+              [
+                o[0] + side * (50 + ph * 60) * sc,
+                o[1] - (150 + ph * 130 - ph * ph * 100) * sc,
+              ],
+              ph * 7 * side,
+              0.7,
+            ),
+          );
+        }
+      extra.push(
+        lines(
+          [-1, 1].map((side) => ({
+            pts: [
+              [head[0] + side * 52 * sc, head[1] - 20 * sc - beat(0) * 4],
+              [head[0] + side * 66 * sc, head[1] - 34 * sc - beat(0) * 4],
+            ] as P[],
+            w: 3,
+          })),
+        ),
+      );
+      spots.push({
+        x: o[0],
+        y: o[1] - 120 * sc,
+        rx: 120 * sc + 70,
+        ry: 150 * sc + 50,
+      });
+      return [...parts.slice(0, -2), ...extra, ...parts.slice(-2)];
+    }
+    if (on[who]) {
+      spots.push({ x: o[0], y: o[1] - 120 * sc, rx: 150, ry: 150 });
+      return clerk(o, sc, pose, behind);
+    }
+    if (cheering && who !== "holder")
+      return clerk(
+        o,
+        sc,
+        {
+          ...pose,
+          hands: [
+            [-56 + beat(0) * 6, -236],
+            [56 - beat(0) * 6, -236],
+          ],
+          handAng: [-2, -1.1],
+          mouth: "grin",
+          brows: "up",
+          eyes: "open",
+          tilt: 0,
+          sweat: false,
+        },
+        behind,
+      );
+    const gag: Gag = phase === "expired" ? "sleep" : gags[who];
+    const breathe = s.still ? 0 : Math.sin(f * 0.26) * 0.04;
+    if (gag === "sleep" || gag === "doze") {
+      const parts = clerk(
+        o,
+        sc,
+        {
+          ...pose,
+          ...(gag === "sleep"
+            ? {
+                hands: [
+                  [-40, -98],
+                  [36, -96],
+                ] as [P, P],
+              }
+            : {}),
+          eyes: "shut",
+          mouth: "o",
+          brows: "flat",
+          tilt: (gag === "sleep" ? 0.42 : 0.26) + breathe,
+          sweat: false,
+        },
+        behind,
+      );
+      zzz([head[0] + 30 * sc, head[1] - 40 * sc], sc);
+      return parts;
+    }
+    if (gag === "whistle") {
+      notes([head[0] + 10 * sc, head[1] - 30 * sc], sc);
+      return clerk(
+        o,
+        sc,
+        { ...pose, mouth: "o", brows: "up", eyes: "shut", sweat: false },
+        behind,
+      );
+    }
+    if (gag === "coffee") {
+      const parts = clerk(
+        o,
+        sc,
+        {
+          ...pose,
+          hands: [
+            [-14, -146],
+            [36, -96],
+          ],
+          handAng: [-0.3, 0.3],
+          eyes: "shut",
+          mouth: "flat",
+          brows: "up",
+          sweat: false,
+        },
+        behind,
+      );
+      const cup = L(rect(-34, -172, -6, -142));
+      steam(L([[-26, -180]])[0]);
+      return [
+        ...parts.slice(0, -2),
+        solid([[cup, G.white]], 2.6, [
+          { pts: L(ell(-36, -158, 8, 8, 0, 12)), w: 2.4, closed: true },
+        ]),
+        ...parts.slice(-2),
+      ];
+    }
+    if (gag === "paper") {
+      // the morning paper, held up over the face; every few seconds it dips so he can check on us
+      const peek = !s.still && f % 60 < 12 ? 30 : 0;
+      const parts = clerk(
+        o,
+        sc,
+        {
+          ...pose,
+          hands: [
+            [-66, -158 + peek],
+            [70, -158 + peek],
+          ],
+          handAng: [Math.PI, 0],
+          look: 1,
+          sweat: false,
+        },
+        behind,
+      );
+      const y0 = -216 + peek,
+        y1 = -126 + peek;
+      const sheet = solid([[L(rect(-62, y0, 66, y1)), G.white]], 3, [
+        {
+          pts: L([
+            [2, y0],
+            [2, y1],
+          ]),
+          w: 1.6,
+        },
+        {
+          pts: L([
+            [-52, y0 + 14],
+            [-8, y0 + 14],
+          ]),
+          w: 6,
+        },
+        {
+          pts: L([
+            [12, y0 + 14],
+            [56, y0 + 14],
+          ]),
+          w: 6,
+        },
+        ...[0, 1, 2, 3].flatMap((k) => [
+          {
+            pts: L([
+              [-52, y0 + 34 + k * 12],
+              [-10, y0 + 34 + k * 12],
+            ]),
+            w: 2,
+          },
+          {
+            pts: L([
+              [12, y0 + 34 + k * 12],
+              [56, y0 + 34 + k * 12],
+            ]),
+            w: 2,
+          },
+        ]),
+      ]);
+      return [...parts.slice(0, -2), sheet, ...parts.slice(-2)];
+    }
+    if (gag === "yoyo") {
+      const hand: P = [48, -112],
+        drop = s.still ? 50 : 40 + Math.abs(Math.sin(f * 0.35)) * 60;
+      const parts = clerk(
+        o,
+        sc,
+        {
+          ...pose,
+          hands: [[-40, -100], hand],
+          handAng: [Math.PI * 0.9, 0.2],
+          look: 1,
+          mouth: "flat",
+          brows: "flat",
+          sweat: false,
+        },
+        behind,
+      );
+      const [h, b] = L([hand, [hand[0] + 4, hand[1] + drop]]);
+      return [
+        ...parts,
+        lines([{ pts: [h, b], w: 1.8 }]),
+        solid([[ell(b[0], b[1], 9, 9, 0, 14), RED]], 2.4, [
+          {
+            pts: [
+              [b[0] - 6, b[1]],
+              [b[0] + 6, b[1]],
+            ],
+            w: 1.6,
+          },
+        ]),
+      ];
+    }
+    // plane: he throws them; the plane loops the room
+    plane([o[0] - 90, o[1] - 205 * sc], 200, 26);
+    return clerk(
+      o,
+      sc,
+      {
+        ...pose,
+        hands: [
+          [-40, -100],
+          [50, -210 + beat(0) * 6],
+        ],
+        handAng: [Math.PI * 0.9, -1.2],
+        look: -1,
+        mouth: "grin",
+        brows: "up",
+        sweat: false,
+      },
+      behind,
+    );
+  };
 
   // ------------------------------------------------ sky, sun, street, earth
   p.push(flat(rect(0, 0, W, GROUND), G.sky));
@@ -341,7 +739,8 @@ export const scene = (s: Shot): Part[] => {
   });
   atDesk(
     p,
-    clerk(
+    act(
+      "weather",
       [330, ROOF - 34],
       0.62,
       {
@@ -426,7 +825,8 @@ export const scene = (s: Shot): Part[] => {
   );
   // the junior clerk holding the string: lifted onto his toes as it rises
   p.push(
-    ...clerk(
+    ...act(
+      "balloon",
       [
         764,
         ROOF - 4 - (fetching ? Math.sin(Math.PI * clamp(t / 2.4)) * 30 : 0),
@@ -528,7 +928,7 @@ export const scene = (s: Shot): Part[] => {
     glasses: true,
   };
   const mag = reviewing ? work(1) : 0;
-  atDesk(p, clerk([290, back], 0.8, exhibitPose), [
+  atDesk(p, act("exhibits", [290, back], 0.8, exhibitPose), [
     ...desk(170, dTop, 250),
     solid(
       [
@@ -588,7 +988,8 @@ export const scene = (s: Shot): Part[] => {
   const needle = reviewing && !done("weather") ? -0.45 + wig(2) * 0.5 : -0.45;
   atDesk(
     p,
-    clerk(
+    act(
+      "meteorology",
       [610, back],
       0.8,
       {
@@ -683,7 +1084,8 @@ export const scene = (s: Shot): Part[] => {
   const startled = arriving || (s.hurryAge < 0.8 && live);
   atDesk(
     p,
-    clerk(
+    act(
+      "patience",
       [950, back],
       0.74,
       startled
@@ -743,7 +1145,8 @@ export const scene = (s: Shot): Part[] => {
   const pump = reviewing && !done("paperwork") ? alt() * 14 : 0;
   atDesk(
     p,
-    clerk(
+    act(
+      "stapling",
       [1320, back + pump * 0.3],
       0.8,
       {
@@ -851,7 +1254,8 @@ export const scene = (s: Shot): Part[] => {
     kept = phase !== "ready" && phase !== "robot" && phase !== "verified";
   const robot = phase === "robot";
   p.push(
-    ...clerk(
+    ...act(
+      "reception",
       [470, F1],
       0.8,
       pulling
@@ -1021,7 +1425,7 @@ export const scene = (s: Shot): Part[] => {
   );
   const sheets = Math.min(4, s.reports.length);
   p.push(
-    ...clerk([960, F1 - 120], 0.66, {
+    ...act("filing", [960, F1 - 120], 0.66, {
       hands: [
         [-120, -150],
         [-112, -128],
@@ -1091,7 +1495,7 @@ export const scene = (s: Shot): Part[] => {
     );
   const sweep = s.count > 0 && live ? alt() * 22 : 0;
   p.push(
-    ...clerk([1440, F1], 0.8, {
+    ...act("sweeper", [1440, F1], 0.8, {
       hands: [
         [-40 - sweep, -110],
         [-70 - sweep, -70],
@@ -1137,8 +1541,7 @@ export const scene = (s: Shot): Part[] => {
   );
 
   // ================================================ BASEMENT · the stamp vault
-  const cc: P = [1270, GROUND + 80],
-    counting = phase === "countdown";
+  const cc: P = [1270, GROUND + 80];
   const handA = counting
     ? -Math.PI / 2 + ((6 - s.left) / 6) * Math.PI * 2
     : -Math.PI / 2 + (s.still ? 0 : f * 0.05);
@@ -1202,7 +1605,7 @@ export const scene = (s: Shot): Part[] => {
     ]),
   );
   p.push(
-    ...clerk([440, B0], 0.74, {
+    ...act("winchA", [440, B0], 0.74, {
       hands: [
         [30, -150],
         [52, -170],
@@ -1216,7 +1619,7 @@ export const scene = (s: Shot): Part[] => {
     }),
   );
   p.push(
-    ...clerk([350, B0], 0.74, {
+    ...act("winchB", [350, B0], 0.74, {
       hands: [
         [60, -120],
         [80, -136],
@@ -1338,7 +1741,8 @@ export const scene = (s: Shot): Part[] => {
       ),
     );
   // the certificate holder: terrified while it lowers, then he holds up the stamped result
-  const holder = clerk(
+  const holder = act(
+    "holder",
     [1180, B0],
     0.7,
     held
@@ -1409,6 +1813,15 @@ export const scene = (s: Shot): Part[] => {
       ]),
     ]);
   } else p.push(...holder);
+  // the lights that are not on a clerk: the stamp, the shredder, Gary in a temper, the balloon
+  if (counting || (phase === "verified" && t <= 0.9))
+    spots.push({ x: 1000, y: GROUND + 120, rx: 260, ry: 190 });
+  if (phase === "withdrawn")
+    spots.push({ x: 1450, y: B0 - 90, rx: 180, ry: 150 });
+  if (s.expedited && reviewing)
+    spots.push({ x: 1566, y: F2 - 120, rx: 120, ry: 140 });
+  if (phase === "opening")
+    spots.push({ x: bc[0], y: Math.max(40, bc[1]), rx: 120, ry: 140 });
   // the shredder, and its confetti on a withdrawal
   p.push(
     solid(
@@ -1463,7 +1876,7 @@ export const scene = (s: Shot): Part[] => {
   }
   // closed for the day: the lights go down
   if (phase === "expired") p.push(flat(rect(0, 0, W, H), "#000000", 0.35));
-  return p;
+  return { parts: p, spots };
 };
 
 // ---------------------------------------------------------------- the frame
@@ -1482,8 +1895,32 @@ const layerOf = (env: Env, key: string): Layer => {
   c.setTransform(env.scale, 0, 0, env.scale, 0, 0);
   return L;
 };
+// Everything outside the pools of light goes down a stop, so you can see who is on the clock.
+const dimOutside = (ctx: Ctx, env: Env, spots: Spot[], amount: number) => {
+  const L = layerOf(env, "dim"),
+    d = L.ctx;
+  d.fillStyle = `rgba(10, 8, 6, ${amount})`;
+  d.fillRect(0, 0, W, H);
+  d.globalCompositeOperation = "destination-out";
+  for (const sp of spots) {
+    d.save();
+    d.translate(sp.x, sp.y);
+    d.scale(sp.rx, sp.ry);
+    const g = d.createRadialGradient(0, 0, 0, 0, 0, 1);
+    g.addColorStop(0, "rgba(0,0,0,1)");
+    g.addColorStop(0.6, "rgba(0,0,0,1)");
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    d.fillStyle = g;
+    d.beginPath();
+    d.arc(0, 0, 1, 0, Math.PI * 2);
+    d.fill();
+    d.restore();
+  }
+  d.globalCompositeOperation = "source-over";
+  ctx.drawImage(L.canvas as CanvasImageSource, 0, 0);
+};
 export const draw = (ctx: Ctx, env: Env, shot: Shot) => {
-  const ps = scene(shot),
+  const { parts: ps, spots } = scene(shot),
     sch = schedule(ps),
     fill = layerOf(env, "fill"),
     ink = layerOf(env, "ink");
@@ -1494,6 +1931,11 @@ export const draw = (ctx: Ctx, env: Env, shot: Shot) => {
   ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   ctx.drawImage(fill.canvas as CanvasImageSource, 0, 0);
   ctx.drawImage(ink.canvas as CanvasImageSource, 0, 0);
+  if (spots.length) {
+    // the lights come down over a third of a second when the phase changes
+    const k = shot.still ? 1 : Math.min(1, shot.t / 0.35);
+    dimOutside(ctx, env, spots, 0.5 * k);
+  }
   ctx.setTransform(env.scale, 0, 0, env.scale, 0, 0);
   filmPrint(ctx, env, shot.still ? 0 : shot.frame % 24);
 };

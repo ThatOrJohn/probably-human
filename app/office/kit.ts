@@ -257,6 +257,8 @@ export type ClerkPose = {
   sweat?: boolean;
   hair?: "bald" | "tuft";
   glasses?: boolean;
+  eyes?: "open" | "shut";
+  tilt?: number; // head tilt about the neck, radians: a doze, a shrug
 };
 export const clerk = (
   o: P,
@@ -380,9 +382,21 @@ export const clerk = (
       { outline: [w(torso)] },
     ),
   );
+  // the head tilts about the neck; everything above the collar goes through TH
+  const tl = pose.tilt ?? 0,
+    tc = Math.cos(tl),
+    ts = Math.sin(tl);
+  const TH = (pts: P[]) =>
+    T(
+      pts.map(([x, y]) => {
+        const dx = x,
+          dy = y + 136;
+        return [dx * tc - dy * ts, -136 + dx * ts + dy * tc] as P;
+      }),
+    );
   // the head: big, round-ish, hand placed
   const hx = (pose.look ?? 0) * 4;
-  const head = T(
+  const head = TH(
     sm(
       [
         [-32, -150],
@@ -400,55 +414,65 @@ export const clerk = (
     ),
   );
   const ears = [
-    T(ell(-36, -168, 7, 11, 0.15, 14)),
-    T(ell(38, -168, 7, 11, -0.15, 14)),
+    TH(ell(-36, -168, 7, 11, 0.15, 14)),
+    TH(ell(38, -168, 7, 11, -0.15, 14)),
   ];
   ears.forEach((e) => out.push(solid([[e, G.skin]], 3 * s)));
   out.push(solid([[head, G.skin]], 3.4 * s));
   if (pose.hair === "tuft")
     out.push(
       lines([
-        { pts: T(qb([-2, -210], [-8, -228], [6, -232])), w: 3 * s },
-        { pts: T(qb([4, -210], [6, -226], [18, -226])), w: 3 * s },
+        { pts: TH(qb([-2, -210], [-8, -228], [6, -232])), w: 3 * s },
+        { pts: TH(qb([4, -210], [6, -226], [18, -226])), w: 3 * s },
       ]),
     );
   // eyes: tall white ovals, pie-cut pupils looking `look`
-  [-13, 13].forEach((x) => {
-    const eye = T(ell(x + hx * 0.3, -174, 10, 14, 0, 22));
-    const cx = x + hx,
-      cy = -170,
-      pie: P[] = [[cx, cy]];
-    for (let i = 0; i <= 16; i++) {
-      const a = -1.9 + (i / 16) * (Math.PI * 2 - 0.8);
-      pie.push([cx + Math.cos(a) * 5.5, cy + Math.sin(a) * 8]);
-    }
+  if (pose.eyes === "shut")
     out.push(
-      solid(
-        [
-          [eye, G.white],
-          [T(pie), INK],
-        ],
-        2.6 * s,
-        [],
-        { outline: [w(eye, 1)] },
+      lines(
+        [-13, 13].map((x) => ({
+          pts: TH(qb([x - 9, -172], [x, -164], [x + 9, -172])),
+          w: 3 * s,
+        })),
       ),
     );
-  });
+  else
+    [-13, 13].forEach((x) => {
+      const eye = TH(ell(x + hx * 0.3, -174, 10, 14, 0, 22));
+      const cx = x + hx,
+        cy = -170,
+        pie: P[] = [[cx, cy]];
+      for (let i = 0; i <= 16; i++) {
+        const a = -1.9 + (i / 16) * (Math.PI * 2 - 0.8);
+        pie.push([cx + Math.cos(a) * 5.5, cy + Math.sin(a) * 8]);
+      }
+      out.push(
+        solid(
+          [
+            [eye, G.white],
+            [TH(pie), INK],
+          ],
+          2.6 * s,
+          [],
+          { outline: [w(eye, 1)] },
+        ),
+      );
+    });
   if (pose.glasses)
     out.push(
       lines([
         {
-          pts: T(ell(-13 + hx * 0.3, -174, 14, 17, 0, 20)),
+          pts: TH(ell(-13 + hx * 0.3, -174, 14, 17, 0, 20)),
           w: 2.4 * s,
           closed: true,
         },
         {
-          pts: T(ell(13 + hx * 0.3, -174, 14, 17, 0, 20)),
+          pts: TH(ell(13 + hx * 0.3, -174, 14, 17, 0, 20)),
           w: 2.4 * s,
           closed: true,
         },
         {
-          pts: T([
+          pts: TH([
             [-1, -176],
             [1, -176],
           ]),
@@ -462,30 +486,33 @@ export const clerk = (
   out.push(
     lines([
       {
-        pts: T(qb([-22, by + tilt], [-14, by - 6], [-4, by - tilt])),
+        pts: TH(qb([-22, by + tilt], [-14, by - 6], [-4, by - tilt])),
         w: 3.2 * s,
       },
-      { pts: T(qb([4, by - tilt], [14, by - 6], [22, by + tilt])), w: 3.2 * s },
+      {
+        pts: TH(qb([4, by - tilt], [14, by - 6], [22, by + tilt])),
+        w: 3.2 * s,
+      },
     ]),
   );
   // nose and mouth
   out.push(
     lines([
       {
-        pts: T(qb([2 + hx, -164], [10 + hx, -156], [0 + hx, -152])),
+        pts: TH(qb([2 + hx, -164], [10 + hx, -156], [0 + hx, -152])),
         w: 2.6 * s,
       },
     ]),
   );
   const m = pose.mouth ?? "flat";
   if (m === "o")
-    out.push(solid([[T(ell(hx * 0.5, -143, 6, 7, 0, 16)), INK]], 2.4 * s));
+    out.push(solid([[TH(ell(hx * 0.5, -143, 6, 7, 0, 16)), INK]], 2.4 * s));
   else if (m === "yell")
     out.push(
       solid(
         [
           [
-            T(
+            TH(
               sm(
                 [
                   [-12, -148],
@@ -499,7 +526,7 @@ export const clerk = (
             ),
             INK,
           ],
-          [T(ell(0, -137, 5, 2.5, 0, 10)), G.mid],
+          [TH(ell(0, -137, 5, 2.5, 0, 10)), G.mid],
         ],
         2.4 * s,
       ),
@@ -509,7 +536,7 @@ export const clerk = (
       solid(
         [
           [
-            T(
+            TH(
               sm(
                 [
                   [-14, -148],
@@ -527,7 +554,7 @@ export const clerk = (
         2.4 * s,
         [
           {
-            pts: T([
+            pts: TH([
               [-12, -146],
               [12, -146],
             ]),
@@ -538,7 +565,7 @@ export const clerk = (
     );
   else
     out.push(
-      lines([{ pts: T(qb([-9, -144], [0, -146], [9, -144])), w: 3 * s }]),
+      lines([{ pts: TH(qb([-9, -144], [0, -146], [9, -144])), w: 3 * s }]),
     );
   // hat
   const hat = pose.hat ?? "visor";
@@ -547,7 +574,7 @@ export const clerk = (
       solid(
         [
           [
-            T(
+            TH(
               sm(
                 [
                   [-40, -194],
@@ -567,7 +594,7 @@ export const clerk = (
           ],
         ],
         3 * s,
-        [{ pts: T(qb([-32, -196], [0, -212], [34, -196])), w: 3.6 * s }],
+        [{ pts: TH(qb([-32, -196], [0, -212], [34, -196])), w: 3.6 * s }],
       ),
     );
   if (hat === "bowler")
@@ -575,7 +602,7 @@ export const clerk = (
       solid(
         [
           [
-            T(
+            TH(
               sm(
                 [
                   [-26, -204],
@@ -591,7 +618,7 @@ export const clerk = (
             INK,
           ],
           [
-            T(
+            TH(
               sm(
                 [
                   [-40, -204],
@@ -614,7 +641,7 @@ export const clerk = (
       solid(
         [
           [
-            T(
+            TH(
               sm(
                 [
                   [40, -196],
@@ -629,7 +656,7 @@ export const clerk = (
             G.white,
           ],
           [
-            T(
+            TH(
               sm(
                 [
                   [46, -170],

@@ -115,329 +115,337 @@ export default function Home() {
           seconds={seconds}
         />
       </div>
-      <article className="form">
-        <header>
-          <div>
-            <small>Form DHV–01</small>
-            <h1>
-              Department of
-              <br />
-              Human Verification
-            </h1>
-          </div>
-          <Seal />
-        </header>
-        <div className="content">
-          {["ready", "opening", "verified"].includes(phase) && (
-            <>
-              <button
-                className={"check " + phase}
-                role="checkbox"
-                aria-checked={phase !== "ready"}
-                disabled={phase !== "ready"}
-                onClick={() => start("start")}
-              >
-                <span className="box" aria-hidden>
-                  {phase !== "ready" && <b>✓</b>}
-                </span>
-                I'm not a robot
-                <Robot />
-                {phase === "opening" && (
-                  <span className="arm" aria-hidden>
-                    <svg
-                      width="88"
-                      height="60"
-                      viewBox="0 0 88 60"
-                      stroke="currentColor"
-                      strokeWidth="3"
-                      fill="var(--paper)"
-                    >
-                      <path d="M0 12h38v37H0" fill="var(--green)" />
-                      <path d="M31 10h12v41H31z" />
-                      <path d="M43 15Q48 2 61 6l18 4q9 4 1 10L65 18l14 9q9 6 0 10 4 7-5 9-5 10-31 0Z" />
-                      <path d="M79 37l-15-8m10 17-14-8" />
-                    </svg>
-                  </span>
-                )}
-              </button>
-              {phase === "ready" && (
-                <>
-                  <button
-                    className="link confession"
-                    onClick={() => start("robot")}
-                  >
-                    Actually, I am a robot.
-                  </button>
-                  <div className="weather">
-                    <Weather />
-                    <div>
-                      <small>
-                        Weather office · {live ? "Current" : "Sample"}
-                      </small>
-                      {weather.town}
-                    </div>
-                    <button
-                      className="link"
-                      aria-expanded={editing}
-                      onClick={() => edit(!editing)}
-                    >
-                      {editing ? "Close" : "Change"}
-                    </button>
-                  </div>
-                  {editing && (
-                    <section aria-label="Weather cases">
-                      {connected && (
-                        <label>
-                          <input
-                            type="checkbox"
-                            checked={live}
-                            onChange={(e) => setLive(e.target.checked)}
-                          />{" "}
-                          Use current weather from Open-Meteo
-                        </label>
-                      )}
-                      {(Object.keys(samples) as Sample[]).map((key) => (
-                        <button
-                          key={key}
-                          className="option"
-                          onClick={() => {
-                            dispatch({
-                              type: "sample",
-                              sample: key,
-                              at: Date.now(),
-                            });
-                            edit(false);
-                          }}
-                        >
-                          {live
-                            ? samples[key].town
-                            : samples[key].label +
-                              " · " +
-                              samples[key].town +
-                              " · " +
-                              samples[key].temp +
-                              "°F"}
-                        </button>
-                      ))}
-                    </section>
-                  )}
-                </>
-              )}
-            </>
-          )}
-          {error && (
-            <p role="alert">
-              {error}{" "}
-              <button
-                className="link"
-                onClick={() => dispatch({ type: "reset", at: Date.now() })}
-              >
-                Start over
-              </button>
-            </p>
-          )}
-          <div role="status">
-            {phase === "expired" && <h2>This case has closed.</h2>}
-            {phase === "opening" && <h2>We’ll be the judge of that.</h2>}
-            {phase === "robot" && (
+      <div className="panel">
+        <article className="form">
+          <header>
+            <div>
+              <small>Form DHV–01</small>
+              <h1>
+                Department of
+                <br />
+                Human Verification
+              </h1>
+            </div>
+            <Seal />
+          </header>
+          <div className="content">
+            {["ready", "opening", "verified"].includes(phase) && (
               <>
-                <div className="receipt">
-                  <Robot />
-                  <h2>Honest robot receipt</h2>
-                  <small>
-                    Humanity ........ 0.00
-                    <br />
-                    Honesty ........ 100.00
-                    <br />
-                    Tax ............. 0.00
-                  </small>
-                  <strong>NO REFUNDS</strong>
-                </div>
-                <p>
-                  Thank you for your honesty. Please take a number and wait for
-                  your firmware to be called.
-                </p>
-              </>
-            )}
-            {phase === "withdrawn" && (
-              <>
-                <div className="shreds" aria-hidden>
-                  {Array.from({ length: 12 }, (_, i) => (
-                    <i key={i} />
-                  ))}
-                </div>
-                <h2>Application shredded.</h2>
-                <p>Your request to be forgotten has been saved indefinitely.</p>
-              </>
-            )}
-            {phase === "question" && (
-              <>
-                <small>
-                  {file.conditions ? (
-                    <>
-                      {samples[file.townKey ?? sample].town} ·{" "}
-                      {file.conditions.source === "Unavailable" ? (
-                        "Weather unavailable · Indoor test"
-                      ) : (
-                        <>
-                          {file.conditions.temp}°F ·{" "}
-                          <a href="https://open-meteo.com/">Open-Meteo</a>
-                        </>
-                      )}
-                    </>
-                  ) : (
-                    <>
-                      Sample · {weather.town} · {weather.temp}°F
-                    </>
-                  )}
-                </small>
-                <h2>{weather.prompt}</h2>
-              </>
-            )}
-            {reviewing && (
-              <>
-                <small>Exhibit A · {item}</small>
-                <p>{findings(file).gag}</p>
-                {connected && (
-                  <small>
-                    {file.reportCount ?? 0} of 4 reports filed
-                    {file.expedited ? " · Expedited" : ""}
-                  </small>
-                )}
-                <h2>
-                  {phase === "review"
-                    ? "Examining the evidence…"
-                    : "Stamping in " + Math.max(0, Math.min(6, seconds)) + " s"}
-                </h2>
-              </>
-            )}
-            {phase === "verified" && <Certificate file={file} />}
-          </div>
-          {phase === "question" && (
-            <>
-              <div className="choices">
-                {(sample === "mild"
-                  ? Array.from({ length: 6 }, (_, i) =>
-                      i === pigeon ? "Pigeon" : i % 2 ? "Cloud" : "Envelope",
-                    )
-                  : weather.choices.map((c) => c[0])
-                ).map((name, i) => (
-                  <button
-                    key={i}
-                    onClick={(e) => {
-                      if (sample === "mild" && i !== pigeon) {
-                        tell(
-                          name === "Cloud"
-                            ? "That’s a cloud. No bones. Try again."
-                            : "That’s an envelope. It only flies first class.",
-                        );
-                        return;
-                      }
-                      tell("");
-                      dispatch({
-                        type: "answer",
-                        index: sample === "mild" ? 0 : i,
-                        at: Date.now(),
-                        stationary:
-                          e.detail === 0 ||
-                          matchMedia("(prefers-reduced-motion: reduce)")
-                            .matches,
-                      });
-                    }}
-                  >
-                    <Exhibit
-                      name={name}
-                      disguised={moved && name === "Pigeon"}
-                    />
-                    {name}
-                  </button>
-                ))}
-              </div>
-              <div role="status">
-                {notice ||
-                  (moved
-                    ? "The witness has fled. Select the pigeon again."
-                    : "")}
-              </div>
-            </>
-          )}
-          {phase !== "ready" && !finished && (
-            <div className="actions">
-              {phase !== "countdown" && (
                 <button
-                  className="primary"
-                  disabled={
-                    connected &&
-                    (count >= 100 || (phase === "review" && now >= deadline))
-                  }
-                  onClick={() => dispatch({ type: "hurry", at: Date.now() })}
+                  className={"check " + phase}
+                  role="checkbox"
+                  aria-checked={phase !== "ready"}
+                  disabled={phase !== "ready"}
+                  onClick={() => start("start")}
                 >
-                  Hurry up{count > 0 && " · " + count}
+                  <span className="box" aria-hidden>
+                    {phase !== "ready" && <b>✓</b>}
+                  </span>
+                  I'm not a robot
+                  <Robot />
+                  {phase === "opening" && (
+                    <span className="arm" aria-hidden>
+                      <svg
+                        width="88"
+                        height="60"
+                        viewBox="0 0 88 60"
+                        stroke="currentColor"
+                        strokeWidth="3"
+                        fill="var(--paper)"
+                      >
+                        <path d="M0 12h38v37H0" fill="var(--green)" />
+                        <path d="M31 10h12v41H31z" />
+                        <path d="M43 15Q48 2 61 6l18 4q9 4 1 10L65 18l14 9q9 6 0 10 4 7-5 9-5 10-31 0Z" />
+                        <path d="M79 37l-15-8m10 17-14-8" />
+                      </svg>
+                    </span>
+                  )}
                 </button>
-              )}
-              {reviewing && (
+                {phase === "ready" && (
+                  <>
+                    <button
+                      className="link confession"
+                      onClick={() => start("robot")}
+                    >
+                      Actually, I am a robot.
+                    </button>
+                    <div className="weather">
+                      <Weather />
+                      <div>
+                        <small>
+                          Weather office · {live ? "Current" : "Sample"}
+                        </small>
+                        {weather.town}
+                      </div>
+                      <button
+                        className="link"
+                        aria-expanded={editing}
+                        onClick={() => edit(!editing)}
+                      >
+                        {editing ? "Close" : "Change"}
+                      </button>
+                    </div>
+                    {editing && (
+                      <section aria-label="Weather cases">
+                        {connected && (
+                          <label>
+                            <input
+                              type="checkbox"
+                              checked={live}
+                              onChange={(e) => setLive(e.target.checked)}
+                            />{" "}
+                            Use current weather from Open-Meteo
+                          </label>
+                        )}
+                        {(Object.keys(samples) as Sample[]).map((key) => (
+                          <button
+                            key={key}
+                            className="option"
+                            onClick={() => {
+                              dispatch({
+                                type: "sample",
+                                sample: key,
+                                at: Date.now(),
+                              });
+                              edit(false);
+                            }}
+                          >
+                            {live
+                              ? samples[key].town
+                              : samples[key].label +
+                                " · " +
+                                samples[key].town +
+                                " · " +
+                                samples[key].temp +
+                                "°F"}
+                          </button>
+                        ))}
+                      </section>
+                    )}
+                  </>
+                )}
+              </>
+            )}
+            {error && (
+              <p role="alert">
+                {error}{" "}
                 <button
                   className="link"
-                  disabled={
-                    connected && phase === "countdown" && now >= deadline
-                  }
-                  onClick={() => dispatch({ type: "withdraw", at: Date.now() })}
+                  onClick={() => dispatch({ type: "reset", at: Date.now() })}
                 >
-                  Withdraw application
+                  Start over
                 </button>
+              </p>
+            )}
+            <div role="status">
+              {phase === "expired" && <h2>This case has closed.</h2>}
+              {phase === "opening" && <h2>We’ll be the judge of that.</h2>}
+              {phase === "robot" && (
+                <>
+                  <div className="receipt">
+                    <Robot />
+                    <h2>Honest robot receipt</h2>
+                    <small>
+                      Humanity ........ 0.00
+                      <br />
+                      Honesty ........ 100.00
+                      <br />
+                      Tax ............. 0.00
+                    </small>
+                    <strong>NO REFUNDS</strong>
+                  </div>
+                  <p>
+                    Thank you for your honesty. Please take a number and wait
+                    for your firmware to be called.
+                  </p>
+                </>
               )}
-            </div>
-          )}
-          {finished && (
-            <>
-              <button
-                className="primary"
-                onClick={() => dispatch({ type: "reset", at: Date.now() })}
-              >
-                Try again
-              </button>
-              <details>
-                <summary>Inspect the paperwork</summary>
-                <p>
-                  {connected
-                    ? "Inngest case · Recorded activity"
-                    : "Simulated case · Local activity"}
-                </p>
-                <ol className="ledger">
-                  {[...file.log]
-                    .sort((a, b) => a.at - b.at)
-                    .map(({ at, action, primitive, attempt, outcome }, i) => (
-                      <li key={i}>
-                        <time dateTime={new Date(at).toISOString()}>
-                          {new Date(at).toLocaleTimeString("en-GB")}
-                        </time>
-                        <span>
-                          {action}
-                          {primitive && (
-                            <small>
-                              {primitive} · Attempt {attempt} ·{" "}
-                              {outcome ?? "Done"}
-                            </small>
-                          )}
-                        </span>
-                      </li>
+              {phase === "withdrawn" && (
+                <>
+                  <div className="shreds" aria-hidden>
+                    {Array.from({ length: 12 }, (_, i) => (
+                      <i key={i} />
                     ))}
-                </ol>
-              </details>
-            </>
-          )}
-        </div>
-        <footer>
-          <span className="barcode" />
-          <small>
-            {id
-              ? "Case " +
-                id.slice(0, 8) +
-                (connected ? " · Inngest" : " · Simulated")
-              : "Innocent until proven automated."}
-          </small>
-        </footer>
-      </article>
+                  </div>
+                  <h2>Application shredded.</h2>
+                  <p>
+                    Your request to be forgotten has been saved indefinitely.
+                  </p>
+                </>
+              )}
+              {phase === "question" && (
+                <>
+                  <small>
+                    {file.conditions ? (
+                      <>
+                        {samples[file.townKey ?? sample].town} ·{" "}
+                        {file.conditions.source === "Unavailable" ? (
+                          "Weather unavailable · Indoor test"
+                        ) : (
+                          <>
+                            {file.conditions.temp}°F ·{" "}
+                            <a href="https://open-meteo.com/">Open-Meteo</a>
+                          </>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        Sample · {weather.town} · {weather.temp}°F
+                      </>
+                    )}
+                  </small>
+                  <h2>{weather.prompt}</h2>
+                </>
+              )}
+              {reviewing && (
+                <>
+                  <small>Exhibit A · {item}</small>
+                  <p>{findings(file).gag}</p>
+                  {connected && (
+                    <small>
+                      {file.reportCount ?? 0} of 4 reports filed
+                      {file.expedited ? " · Expedited" : ""}
+                    </small>
+                  )}
+                  <h2>
+                    {phase === "review"
+                      ? "Examining the evidence…"
+                      : "Stamping in " +
+                        Math.max(0, Math.min(6, seconds)) +
+                        " s"}
+                  </h2>
+                </>
+              )}
+              {phase === "verified" && <Certificate file={file} />}
+            </div>
+            {phase === "question" && (
+              <>
+                <div className="choices">
+                  {(sample === "mild"
+                    ? Array.from({ length: 6 }, (_, i) =>
+                        i === pigeon ? "Pigeon" : i % 2 ? "Cloud" : "Envelope",
+                      )
+                    : weather.choices.map((c) => c[0])
+                  ).map((name, i) => (
+                    <button
+                      key={i}
+                      onClick={(e) => {
+                        if (sample === "mild" && i !== pigeon) {
+                          tell(
+                            name === "Cloud"
+                              ? "That’s a cloud. No bones. Try again."
+                              : "That’s an envelope. It only flies first class.",
+                          );
+                          return;
+                        }
+                        tell("");
+                        dispatch({
+                          type: "answer",
+                          index: sample === "mild" ? 0 : i,
+                          at: Date.now(),
+                          stationary:
+                            e.detail === 0 ||
+                            matchMedia("(prefers-reduced-motion: reduce)")
+                              .matches,
+                        });
+                      }}
+                    >
+                      <Exhibit
+                        name={name}
+                        disguised={moved && name === "Pigeon"}
+                      />
+                      {name}
+                    </button>
+                  ))}
+                </div>
+                <div role="status">
+                  {notice ||
+                    (moved
+                      ? "The witness has fled. Select the pigeon again."
+                      : "")}
+                </div>
+              </>
+            )}
+            {phase !== "ready" && !finished && (
+              <div className="actions">
+                {phase !== "countdown" && (
+                  <button
+                    className="primary"
+                    disabled={
+                      connected &&
+                      (count >= 100 || (phase === "review" && now >= deadline))
+                    }
+                    onClick={() => dispatch({ type: "hurry", at: Date.now() })}
+                  >
+                    Hurry up{count > 0 && " · " + count}
+                  </button>
+                )}
+                {reviewing && (
+                  <button
+                    className="link"
+                    disabled={
+                      connected && phase === "countdown" && now >= deadline
+                    }
+                    onClick={() =>
+                      dispatch({ type: "withdraw", at: Date.now() })
+                    }
+                  >
+                    Withdraw application
+                  </button>
+                )}
+              </div>
+            )}
+            {finished && (
+              <>
+                <button
+                  className="primary"
+                  onClick={() => dispatch({ type: "reset", at: Date.now() })}
+                >
+                  Try again
+                </button>
+                <details>
+                  <summary>Inspect the paperwork</summary>
+                  <p>
+                    {connected
+                      ? "Inngest case · Recorded activity"
+                      : "Simulated case · Local activity"}
+                  </p>
+                  <ol className="ledger">
+                    {[...file.log]
+                      .sort((a, b) => a.at - b.at)
+                      .map(({ at, action, primitive, attempt, outcome }, i) => (
+                        <li key={i}>
+                          <time dateTime={new Date(at).toISOString()}>
+                            {new Date(at).toLocaleTimeString("en-GB")}
+                          </time>
+                          <span>
+                            {action}
+                            {primitive && (
+                              <small>
+                                {primitive} · Attempt {attempt} ·{" "}
+                                {outcome ?? "Done"}
+                              </small>
+                            )}
+                          </span>
+                        </li>
+                      ))}
+                  </ol>
+                </details>
+              </>
+            )}
+          </div>
+          <footer>
+            <span className="barcode" />
+            <small>
+              {id
+                ? "Case " +
+                  id.slice(0, 8) +
+                  (connected ? " · Inngest" : " · Simulated")
+                : "Innocent until proven automated."}
+            </small>
+          </footer>
+        </article>
+      </div>
     </main>
   );
 }

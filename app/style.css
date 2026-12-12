@@ -650,12 +650,22 @@ header small {
 /* The office: a rubber-hose cutaway on a projector screen, the paper form beside it. */
 main.office {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(320px, 400px);
-  align-items: start;
-  gap: 28px;
-  min-height: 100svh;
-  padding: 24px;
+  grid-template-columns: minmax(0, 1fr) 460px;
+  align-items: center;
+  gap: 20px;
+  height: 100svh;
+  min-height: 0;
+  padding: 0 0 0 24px;
   background: #0b0907;
+}
+/* the form scrolls on its own, so the picture never moves when the form grows */
+.panel {
+  height: 100svh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 28px 28px 40px 16px;
+  scrollbar-width: thin;
+  scrollbar-color: #5b5247 transparent;
 }
 main.office:after {
   opacity: 0.08;
@@ -672,6 +682,7 @@ main.office:after {
   overflow: hidden;
   border-radius: 14px;
   background: #0b0907;
+  clip-path: inset(2px round 14px);
 }
 .camera {
   position: relative;
@@ -739,14 +750,23 @@ main.office:after {
 }
 main.office article.form {
   width: 100%;
-  margin-top: 8px;
 }
 @media (max-width: 1100px) {
   main.office {
     grid-template-columns: minmax(0, 1fr);
     justify-items: center;
+    height: auto;
+    min-height: 100svh;
     padding: 12px;
     gap: 22px;
+  }
+  .panel {
+    height: auto;
+    overflow: visible;
+    padding: 0 6px 24px;
+    width: 100%;
+    display: flex;
+    justify-content: center;
   }
   .theatre {
     width: 100%;
