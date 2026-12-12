@@ -1,0 +1,178 @@
+import { faithful, write } from "./clerk";
+import { findings } from "../app/case";
+import { experiment, NonRetriableError } from "inngest";
+import { office } from "./client";
+import { append, change, purge } from "./store";
+import { observe } from "./weather";
+import type { Sample } from "../app/case";
+
+const weather = office.createFunction(
+  { id: "weather", retries: 1, triggers: [] },
+  async ({ event, step, attempt }) => {
+    return step.run("observe", async () => {
+      try {
+        return await observe((event.data as { town: Sample }).town);
+      } catch (error) {
+        if (!attempt) throw error;
+        return { source: "Unavailable" as const };
+      }
+    });
+  },
+);
+const verify = office.createFunction(
+  {
+    id: "verify",
+    onFailure: async ({ event }) => {
+      const id = event.data.event.data.caseId;
+      await change(id, null, (row) => {
+        if (
+          ["opening", "question", "review", "countdown"].includes(
+            row.file.phase,
+          )
+        )
+          append(row, "Office interrupted", { phase: "expired", deadline: 0 });
+      });
+    },
+    triggers: [{ event: "office/started" }],
+    cancelOn: [{ event: "office/withdrawn", match: "data.caseId" }],
+    concurrency: { limit: 1, key: "event.data.caseId" },
+  },
+  async ({ event, step, group }) => {
+    const id: string = event.data.caseId;
+    const entry = await step.run(
+      "intake",
+      async () => (await change(id, null))?.file,
+    );
+    if (!entry) return;
+    if (entry.phase === "robot")
+      throw new NonRetriableError("Honest robot receipt issued");
+    if (entry.phase !== "opening") return;
+    const conditions = entry.townKey
+      ? await step
+          .invoke("weather-desk", {
+            function: weather,
+            data: { town: entry.townKey },
+            timeout: "20s",
+          })
+          .catch(() => ({ source: "Unavailable" as const }))
+      : undefined;
+    await step.sleep("confiscate", "3s");
+    await step.run("issue-question", async () => {
+      await change(id, null, (row) => {
+        if (row.file.phase !== "opening") return;
+        const temp =
+          conditions && "temp" in conditions ? conditions.temp : undefined;
+        const sample = conditions
+          ? temp != null && temp >= 95
+            ? "heat"
+            : temp != null && temp <= 32
+              ? "cold"
+              : "mild"
+          : entry.sample;
+        append(row, conditions?.source ?? "Weather sample filed", {
+          sample,
+          conditions,
+          phase: "question",
+        });
+      });
+    });
+    // Reconcile from storage every ten seconds, even if event registration raced an answer.
+    const windows = 30;
+    for (let n = 0; n < windows; n++) {
+      await step.waitForEvent("receive-answer-" + n, {
+        event: "office/answered",
+        match: "data.caseId",
+        timeout: "10s",
+      });
+      const review = await step.run("check-evidence-" + n, async () => {
+        const row = await change(id, null, (r) => {
+          if (r.file.phase === "question" && n === windows - 1)
+            append(r, "Answer window closed", { phase: "expired" });
+        });
+        return row?.file;
+      });
+      if (review?.phase === "question") continue;
+      if (review?.phase !== "review") return;
+      await step.sleepUntil("examine", new Date(review.deadline));
+      const evidence = await step.run("snapshot", async () => {
+        const file = (await change(id, null))?.file;
+        if (file?.phase !== "review") return null;
+        const { item, verdict } = findings(file);
+        return { item, verdict, count: file.count };
+      });
+      if (!evidence) return;
+      const model = process.env.OLLAMA_MODEL;
+      const { result, variant, experimentRef } = await group.experiment(
+        model ? "clerk-prompts" : "template-check",
+        {
+          variants: {
+            memo: () => step.run("memo", () => write("memo", evidence, model)),
+            telegram: () =>
+              step.run("telegram", () => write("telegram", evidence, model)),
+          },
+          select: experiment.weighted({ memo: 1, telegram: 1 }),
+        },
+      );
+      const valid = faithful(result.text, evidence);
+      const scored = await step.run("attribute-score", async () => {
+        if (result.source === "Fallback") return false;
+        try {
+          await office.score.experiment({
+            experiment: experimentRef,
+            name: "evidence-fidelity",
+            value: valid,
+          });
+          return true;
+        } catch (err) {
+          console.warn("Score unavailable", err);
+          return false;
+        }
+      });
+      const stamp = await step.run("close-evidence", async () => {
+        const row = await change(id, null, (r) => {
+          if (r.file.phase === "review") {
+            append(
+              r,
+              result.source +
+                " · " +
+                variant +
+                " · " +
+                (scored
+                  ? "score submitted " + Number(valid)
+                  : "score unavailable"),
+              {},
+            );
+            if (result.source === "Ollama")
+              append(
+                r,
+                valid
+                  ? result.text
+                  : "Inaccurate entry rejected. Template used.",
+                {},
+              );
+            append(
+              r,
+              r.file.count ? "Impatience recorded" : "Suspiciously patient",
+              { phase: "countdown", deadline: Date.now() + 6000 },
+            );
+          }
+        });
+        return row?.file.phase === "countdown" ? row.file.deadline : 0;
+      });
+      if (!stamp) return;
+      await step.sleepUntil("stamp-delay", new Date(stamp));
+      return step.run("stamp", async () => {
+        const row = await change(id, null, (r) => {
+          if (r.file.phase === "countdown")
+            append(r, "Checkmark returned", { phase: "verified", deadline: 0 });
+        });
+        return row?.file.phase;
+      });
+    }
+  },
+);
+const cleanup = office.createFunction(
+  { id: "expire", triggers: [{ cron: "0 * * * *" }] },
+  async ({ step }) => step.run("purge", purge),
+);
+export const functions = [verify, weather, cleanup];

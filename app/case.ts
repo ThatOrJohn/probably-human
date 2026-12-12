@@ -59,10 +59,20 @@ export type Phase =
   | "countdown"
   | "verified"
   | "withdrawn"
+  | "expired"
   | "robot";
 type RecordEntry = { at: number; action: string };
 export type Case = {
   phase: Phase;
+  townKey?: Sample;
+  conditions?: {
+    source: "Open-Meteo" | "Unavailable";
+    temp?: number;
+    wind?: number;
+    precipitation?: number;
+    code?: number;
+    time?: string;
+  };
   sample: Sample;
   id: string;
   answer: number;
@@ -81,7 +91,7 @@ export const fresh = (sample: Sample = "mild"): Case => ({
   deadline: 0,
   log: [],
 });
-type Command =
+export type Command =
   | { type: "start" | "robot"; id: string }
   | { type: "sample"; sample: Sample }
   | { type: "answer"; index: number; stationary: boolean }

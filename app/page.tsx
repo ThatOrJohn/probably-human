@@ -1,30 +1,32 @@
 "use client";
 
-import { useEffect, useReducer, useState } from "react";
+import { useEffect, useState } from "react";
+import { useOffice, connected } from "./use-office";
 import { Clerk, Exhibit, Robot, Seal, Weather } from "./art";
-import {
-  fresh,
-  reduce,
-  samples,
-  findings,
-  type Case,
-  type Sample,
-} from "./case";
+import { samples, findings, type Case, type Sample } from "./case";
 
 function Certificate({ file }: { file: Case }) {
   const [omit, setOmit] = useState(false);
   const { item, gag, score, verdict, patience } = findings(file);
-  const town = samples[file.sample].town;
+  const town = samples[file.townKey ?? file.sample].town;
   const lines = [
     "Department of Human Verification",
     "Certificate #" + file.id,
     verdict.toUpperCase() + " · " + score + "%",
-    ...(omit ? [] : ["Sample town · " + town]),
+    ...(omit
+      ? []
+      : [
+          (file.conditions ? file.conditions.source : "Sample town") +
+            " · " +
+            town,
+        ]),
     "Exhibit A · " + item,
     gag,
     patience,
     "Valid for 24 hours or until suspicious behavior resumes.",
-    "Fictional score · Simulated case",
+    connected
+      ? "Fictional score · Inngest case"
+      : "Fictional score · Simulated case",
   ];
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="940" height="550">
     <rect width="100%" height="100%" fill="#fff6de"/><rect x="16" y="16" width="908" height="518" fill="none" stroke="#20463a" stroke-width="4"/>
@@ -63,7 +65,7 @@ function Certificate({ file }: { file: Case }) {
 }
 
 export default function Home() {
-  const [file, dispatch] = useReducer(reduce, fresh());
+  const { file, dispatch, error, live, setLive } = useOffice();
   const [now, setNow] = useState(0);
   const [editing, edit] = useState(false);
   const [notice, tell] = useState("");
@@ -82,13 +84,15 @@ export default function Home() {
     function tick() {
       const at = Date.now();
       setNow(at);
-      if (at >= deadline) dispatch({ type: "tick", at });
+      if (!connected && at >= deadline) dispatch({ type: "tick", at });
     }
     tick();
     const timer = setInterval(tick, 100);
     return () => clearInterval(timer);
   }, [deadline]);
-  const finished = ["verified", "withdrawn", "robot"].includes(phase);
+  const finished = ["verified", "withdrawn", "robot", "expired"].includes(
+    phase,
+  );
   const reviewing = phase === "review" || phase === "countdown";
   const pigeon = moved ? 5 : 1;
   const item = weather.choices[answer]?.[0];
@@ -151,7 +155,9 @@ export default function Home() {
                   <div className="weather">
                     <Weather />
                     <div>
-                      <small>Weather office · Sample</small>
+                      <small>
+                        Weather office · {live ? "Current" : "Sample"}
+                      </small>
                       {weather.town}
                     </div>
                     <button
@@ -163,7 +169,17 @@ export default function Home() {
                     </button>
                   </div>
                   {editing && (
-                    <section aria-label="Sample weather cases">
+                    <section aria-label="Weather cases">
+                      {connected && (
+                        <label>
+                          <input
+                            type="checkbox"
+                            checked={live}
+                            onChange={(e) => setLive(e.target.checked)}
+                          />{" "}
+                          Use current weather from Open-Meteo
+                        </label>
+                      )}
                       {(Object.keys(samples) as Sample[]).map((key) => (
                         <button
                           key={key}
@@ -177,8 +193,14 @@ export default function Home() {
                             edit(false);
                           }}
                         >
-                          {samples[key].label} · {samples[key].town} ·{" "}
-                          {samples[key].temp}°F
+                          {live
+                            ? samples[key].town
+                            : samples[key].label +
+                              " · " +
+                              samples[key].town +
+                              " · " +
+                              samples[key].temp +
+                              "°F"}
                         </button>
                       ))}
                     </section>
@@ -187,7 +209,19 @@ export default function Home() {
               )}
             </>
           )}
+          {error && (
+            <p role="alert">
+              {error}{" "}
+              <button
+                className="link"
+                onClick={() => dispatch({ type: "reset", at: Date.now() })}
+              >
+                Start over
+              </button>
+            </p>
+          )}
           <div role="status">
+            {phase === "expired" && <h2>This case has closed.</h2>}
             {phase === "opening" && <h2>We’ll be the judge of that.</h2>}
             {phase === "robot" && (
               <>
@@ -208,7 +242,23 @@ export default function Home() {
             {phase === "question" && (
               <>
                 <small>
-                  Sample · {weather.town} · {weather.temp}°F
+                  {file.conditions ? (
+                    <>
+                      {samples[file.townKey ?? sample].town} ·{" "}
+                      {file.conditions.source === "Unavailable" ? (
+                        "Weather unavailable · Indoor test"
+                      ) : (
+                        <>
+                          {file.conditions.temp}°F ·{" "}
+                          <a href="https://open-meteo.com/">Open-Meteo</a>
+                        </>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      Sample · {weather.town} · {weather.temp}°F
+                    </>
+                  )}
                 </small>
                 <h2>{weather.prompt}</h2>
               </>
@@ -225,7 +275,10 @@ export default function Home() {
                   {phase === "review"
                     ? "Examining the evidence…"
                     : "Stamping in " +
-                      Math.min(6, Math.ceil((deadline - now) / 1000)) +
+                      Math.max(
+                        0,
+                        Math.min(6, Math.ceil((deadline - now) / 1000)),
+                      ) +
                       " s"}
                 </h2>
               </>
@@ -280,6 +333,10 @@ export default function Home() {
               {phase !== "countdown" && (
                 <button
                   className="primary"
+                  disabled={
+                    connected &&
+                    (count >= 100 || (phase === "review" && now >= deadline))
+                  }
                   onClick={() => dispatch({ type: "hurry", at: Date.now() })}
                 >
                   Hurry up{count > 0 && " · " + count}
@@ -288,6 +345,9 @@ export default function Home() {
               {reviewing && (
                 <button
                   className="link"
+                  disabled={
+                    connected && phase === "countdown" && now >= deadline
+                  }
                   onClick={() => dispatch({ type: "withdraw", at: Date.now() })}
                 >
                   Withdraw application
@@ -305,7 +365,11 @@ export default function Home() {
               </button>
               <details>
                 <summary>Inspect the paperwork</summary>
-                <p>Simulated case · Local activity</p>
+                <p>
+                  {connected
+                    ? "Inngest case · Recorded activity"
+                    : "Simulated case · Local activity"}
+                </p>
                 {file.log.map(({ at, action }, i) => (
                   <p key={i}>
                     {new Date(at).toLocaleTimeString()} · {action}
@@ -319,7 +383,9 @@ export default function Home() {
           <span className="barcode" />
           <small>
             {id
-              ? "Case " + id + " · Simulated"
+              ? "Case " +
+                id.slice(0, 8) +
+                (connected ? " · Inngest" : " · Simulated")
               : "Innocent until proven automated."}
           </small>
         </footer>
