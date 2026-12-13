@@ -675,6 +675,71 @@ export const scene = (s: Shot): { parts: Part[]; spots: Spot[] } => {
 
   // ------------------------------------------------ sky, sun, street, earth
   p.push(flat(rect(0, 0, W, GROUND), G.sky));
+  // a distant city on both sides of the cutaway: pale and thin-lined, so the cutaway stays in front
+  (
+    [
+      [0, 52, 610],
+      [44, 96, 680],
+      [1672, 1736, 640],
+      [1730, 1800, 560],
+      [1796, 1858, 610],
+      [1852, 1920, 520],
+    ] as [number, number, number][]
+  ).forEach(([x0, x1, top], i) =>
+    p.push(
+      solid([[rect(x0, top, x1, GROUND), i % 2 ? G.wall : G.light]], 2.4, [
+        ...Array.from(
+          { length: Math.floor((GROUND - top - 30) / 34) },
+          (_, r) =>
+            [0, 1].map((c) => ({
+              pts: rect(
+                x0 + 12 + c * ((x1 - x0) / 2 - 4),
+                top + 20 + r * 34,
+                x0 + 4 + (c + 1) * ((x1 - x0) / 2 - 4),
+                top + 36 + r * 34,
+              ),
+              w: 1.8,
+              closed: true,
+              col: G.dark,
+            })),
+        ).flat(),
+      ]),
+    ),
+  );
+  // three clouds drifting right on the wind that blows the hurry slips
+  const cloud = (cx: number, cy: number, sc: number): Part => {
+    const pts: P[] = Array.from({ length: 28 }, (_, i) => {
+      const a = (i / 28) * Math.PI * 2,
+        top = Math.sin(a) < 0,
+        bump = top ? 0.28 * Math.abs(Math.sin(a * 3.5)) : 0,
+        r = 1 + bump;
+      return [
+        cx + Math.cos(a) * 90 * sc * r,
+        cy + Math.min(Math.sin(a) * 34 * sc * r, 16 * sc),
+      ];
+    });
+    return solid([[sm(pts, true, 2), G.white]], 3.2, [
+      {
+        pts: qb(
+          [cx - 40 * sc, cy + 4 * sc],
+          [cx - 20 * sc, cy - 10 * sc],
+          [cx, cy + 2 * sc],
+        ),
+        w: 2.2,
+      },
+    ]);
+  };
+  (
+    [
+      [380, 70, 0.8],
+      [980, 96, 0.5],
+      [1500, 48, 0.9],
+    ] as [number, number, number][]
+  ).forEach(([x, y, sc], i) => {
+    const span = W + 400,
+      cx = ((x + (s.still ? 0 : f * (0.5 + i * 0.2))) % span) - 200;
+    p.push(cloud(cx, y, sc));
+  });
   const sun: P = [120, 96],
     spin = s.still ? 0 : f * 0.03;
   p.push(
@@ -806,6 +871,98 @@ export const scene = (s: Shot): { parts: Part[]; spots: Spot[] } => {
       3.4,
     ),
   );
+  // ------------------------------------------------ the lamps and the walls
+  // Every pool of light hangs from a lamp. A lamp is lit while the clerk under it is on the clock.
+  const lamp = (x: number, y0: number, len: number, lit: boolean) => {
+    const sw = s.still ? 0 : Math.sin(f * 0.15 + x * 0.01) * 0.05,
+      at = (dx: number, dy: number): P => [
+        x + dx * Math.cos(sw) - dy * Math.sin(sw),
+        y0 + dx * Math.sin(sw) + dy * Math.cos(sw),
+      ];
+    p.push(lines([{ pts: [at(0, 0), at(0, len)], w: 2.4 }]));
+    const bulb = Array.from({ length: 10 }, (_, i) => {
+      const a = (i / 9) * Math.PI;
+      return at(Math.cos(a) * 10, len + 22 + Math.sin(a) * 11);
+    });
+    p.push(
+      solid(
+        [
+          [bulb, lit ? G.white : G.mid],
+          [
+            [at(-7, len), at(7, len), at(26, len + 24), at(-26, len + 24)],
+            G.deep,
+          ],
+        ],
+        3,
+        lit
+          ? [-1, -0.35, 0.35, 1].map((k) => ({
+              pts: [at(k * 22, len + 42), at(k * 34, len + 56)] as P[],
+              w: 2.6,
+            }))
+          : [],
+      ),
+    );
+  };
+  lamp(548, F2 + 22, 30, on.reception);
+  lamp(1440, F2 + 22, 30, on.sweeper);
+  lamp(220, GROUND, 24, counting || phase === "verified");
+  // floor 2: the wall calendar, a red ring round the day the stamp comes down
+  p.push(
+    solid(
+      [
+        [rect(456, 300, 512, 372), G.white],
+        [rect(456, 300, 512, 314), G.deep],
+      ],
+      3,
+      [
+        ...[0, 1, 2].map((r) => ({
+          pts: [
+            [462, 328 + r * 14],
+            [506, 328 + r * 14],
+          ] as P[],
+          w: 1.6,
+        })),
+        ...[0, 1, 2].map((c) => ({
+          pts: [
+            [470 + c * 14, 322],
+            [470 + c * 14, 364],
+          ] as P[],
+          w: 1.6,
+        })),
+        {
+          pts: ell(491, 349, 9, 7, -0.2, 12),
+          w: 2.6,
+          closed: true,
+          col: RED,
+        },
+      ],
+    ),
+  );
+  // Employee of the Month, every month: Gary, hung on a nail
+  p.push(
+    lines([
+      {
+        pts: [
+          [784, 296],
+          [820, 270],
+          [856, 296],
+        ],
+        w: 1.8,
+      },
+    ]),
+  );
+  p.push(
+    solid(
+      [
+        [rect(776, 294, 864, 394), G.deep],
+        [rect(786, 304, 854, 384), G.light],
+        [rect(804, 398, 836, 408), G.brass],
+      ],
+      3,
+    ),
+  );
+  p.push(...gary([828, 380], 0.3, "salute"));
+  p.push(solid([[ell(820, 270, 3.5, 3.5, 0, 8), INK]], 1.6));
   // ------------------------------------------------ the riser and its branches
   const riser: P[] = sm(
     [
@@ -829,9 +986,144 @@ export const scene = (s: Shot): { parts: Part[]; spots: Spot[] } => {
       { pts: rect(1748, 652, 1772, 708), w: 3, closed: true },
     ]),
   );
-  const inTransit =
-    (reviewing && t < 1.2) || (phase === "countdown" && t < 1.2);
-  if (inTransit)
+  // ------------------------------------------------ the post: what the tubes are carrying right now
+  // Every hand-off in the workflow goes by tube. A capsule shoots along the real route as a bulge
+  // in the pipe (the cartoon lump), then pops out of the receiver at the far end.
+  const recTube: P[] = sm(
+    [
+      [428, F1 - 186],
+      [428, ROOF + 40],
+      [434, ROOF + 2],
+      [460, ROOF - 16],
+      [520, ROOF - 16],
+    ],
+    false,
+    8,
+  );
+  p.push(...tube(recTube, 13, [0.25, 0.55]));
+  p.push(mouth([428, F1 - 214], Math.PI / 2, 0.66));
+  const branchF2: P[] = [
+      [1760, 272],
+      [1400, 272],
+      [1130, 276],
+    ],
+    branchF1: P[] = [
+      [1760, 570],
+      [1540, 572],
+    ];
+  const down = (y0: number, y1: number): P[] => [
+    [1760, y0],
+    [1760, y1],
+  ];
+  const routes = {
+    // reception posts your answer up, over the roof and down to the inspectors
+    toInspectors: [
+      ...recTube,
+      [1700, ROOF - 16],
+      [1748, ROOF - 10],
+      ...down(240, 272).slice(1),
+      ...branchF2.slice(1),
+    ] as P[],
+    // the inspected file goes down to the vault
+    toVault: [
+      ...[...branchF2].reverse(),
+      ...down(272, 990),
+      [1730, 1000],
+      [1600, 1000],
+    ] as P[],
+    // every hurry slip is posted down to the sweeper
+    toSweeper: [...down(ROOF - 8, 570), ...branchF1.slice(1)] as P[],
+  };
+  const travel = (path: P[], k: number): { at: P; dir: P } => {
+    const lens = path
+        .slice(1)
+        .map((q, i) => Math.hypot(q[0] - path[i][0], q[1] - path[i][1])),
+      total = lens.reduce((a, b) => a + b, 0);
+    let d = clamp(k) * total;
+    for (let i = 0; i < lens.length; i++) {
+      if (d <= lens[i] || i === lens.length - 1) {
+        const a = path[i],
+          b = path[i + 1],
+          u = lens[i] ? Math.min(1, d / lens[i]) : 0,
+          l = lens[i] || 1;
+        return {
+          at: [lerp(a[0], b[0], u), lerp(a[1], b[1], u)],
+          dir: [(b[0] - a[0]) / l, (b[1] - a[1]) / l],
+        };
+      }
+      d -= lens[i];
+    }
+    return { at: path[0], dir: [1, 0] };
+  };
+  const capsule = (c: P, a: number, sc = 1): Part =>
+    solid(
+      [
+        [place(sm(rect(-20, -9, 20, 9), true, 2), c, sc, a), G.brass],
+        [place(rect(-4, -9.5, 6, 9.5), c, sc, a), RED],
+      ],
+      2.6,
+    );
+  const posts: { path: P[]; k: number; small?: boolean }[] = [];
+  if (reviewing && t < 1) posts.push({ path: routes.toInspectors, k: ease(t) });
+  if ((counting && t < 1) || (phase === "withdrawn" && t < 0.6))
+    posts.push({
+      path: routes.toVault,
+      k: ease(counting ? t : t / 0.6),
+    });
+  if (live && s.hurryAge < 0.6)
+    posts.push({
+      path: routes.toSweeper,
+      k: ease(s.hurryAge / 0.6),
+      small: true,
+    });
+  let windowed = false;
+  for (const { path, k, small } of posts) {
+    const { at, dir } = travel(path, k),
+      a = Math.atan2(dir[1], dir[0]),
+      r = small ? 16 : 20;
+    if (at[0] === 1760 && at[1] > 640 && at[1] < 720) windowed = true;
+    p.push(speed([at[0] - dir[0] * 110, at[1] - dir[1] * 110], at, 3, 9));
+    p.push(
+      solid([[ell(at[0], at[1], r + 6, r, a, 20), G.brass]], 3.4, [
+        ...[-1, 1].map((side) => ({
+          pts: [
+            [
+              at[0] + dir[0] * side * (r + 12) - dir[1] * 16,
+              at[1] + dir[1] * side * (r + 12) + dir[0] * 16,
+            ],
+            [
+              at[0] + dir[0] * side * (r + 12) + dir[1] * 16,
+              at[1] + dir[1] * side * (r + 12) - dir[0] * 16,
+            ],
+          ] as P[],
+          w: 2.2,
+        })),
+      ]),
+    );
+  }
+  // what pops out of the receivers: drawn last, over the floor it lands on
+  const pops: Part[] = [];
+  const toss = (from: P, to: P, k: number, lift: number): P => [
+    lerp(from[0], to[0], k),
+    lerp(from[1], to[1], k) - Math.sin(Math.PI * k) * lift,
+  ];
+  if (counting && t >= 1 && t < 1.6) {
+    const k = (t - 1) / 0.6;
+    pops.push(
+      capsule(toss([1555, 1007], [1000, B0 - 74], k, 40), -k * 9, 1.1),
+    );
+  }
+  if (phase === "withdrawn" && t >= 0.6 && t < 1) {
+    const k = (t - 0.6) / 0.4;
+    pops.push(
+      capsule(toss([1555, 1007], [1450, B0 - 140], k, 60), -k * 6, 1.1),
+    );
+  }
+  if (live && s.hurryAge >= 0.6 && s.hurryAge < 1.1) {
+    const k = (s.hurryAge - 0.6) / 0.5;
+    pops.push(slip(toss([1500, 589], [1300, F1 - 20], k, 50), k * 5, 0.9));
+  }
+  if (windowed)
     p.push(
       solid(
         [
@@ -889,25 +1181,61 @@ export const scene = (s: Shot): { parts: Part[]; spots: Spot[] } => {
 
   // ================================================ ROOF · the weather desk
   const fetching = phase === "opening";
-  const tele = fetching ? wig(1) * 0.08 : 0,
-    tc: P = [256, 30];
-  const teleShape = sm(
-    [
-      [tc[0], tc[1]],
-      [318, 84],
-      [308, 94],
-      [tc[0] - 8, tc[1] + 12],
+  // a brass spyglass: eyepiece at his eye, stepped draw tubes, banded barrel, glass at the far end.
+  // Built along its own axis (u from the eyepiece toward the sky, v across) and swung about the eye.
+  const tele = -2.62 + (fetching ? wig(1) * 0.06 : 0),
+    eye: P = [322, 88],
+    ax: P = [Math.cos(tele), Math.sin(tele)],
+    along = (u: number, v: number): P => [
+      eye[0] + ax[0] * u - ax[1] * v,
+      eye[1] + ax[1] * u + ax[0] * v,
     ],
-    true,
-    3,
-  ).map(([x, y]) => {
-    const dx = x - 300,
-      dy = y - 90;
-    return [
-      300 + dx * Math.cos(tele) - dy * Math.sin(tele),
-      90 + dx * Math.sin(tele) + dy * Math.cos(tele),
-    ] as P;
+    seg = (u0: number, u1: number, h0: number, h1 = h0): P[] => [
+      along(u0, -h0),
+      along(u1, -h1),
+      along(u1, h1),
+      along(u0, h0),
+    ];
+  const glass = Array.from({ length: 16 }, (_, i) => {
+    const a = (i / 16) * Math.PI * 2;
+    return along(98 + Math.cos(a) * 3.5, Math.sin(a) * 12);
   });
+  const spyglass = solid(
+    [
+      [seg(50, 92, 10, 13), G.brass],
+      [seg(18, 52, 8), G.brass],
+      [seg(0, 20, 5), G.brass],
+      [seg(14, 19, 7), G.dark],
+      [seg(46, 52, 11), G.dark],
+      [seg(90, 98, 15), G.dark],
+      [glass, G.white],
+    ],
+    3,
+    [
+      { pts: [along(56, -6), along(86, -8)], w: 2.4, col: G.white },
+      { pts: [along(22, -4.5), along(42, -4.5)], w: 2, col: G.white },
+    ],
+  );
+  // its tripod: three legs planted on the desk, the head cradling the barrel wherever it swings
+  const head = along(44, -12),
+    tripod = solid(
+      [
+        ...([240, 292, 266] as number[]).map(
+          (x, i) =>
+            [
+              [
+                [head[0] - 3, head[1]],
+                [head[0] + 3, head[1]],
+                [x + 3, ROOF - 86],
+                [x - 3, ROOF - 86],
+              ],
+              i === 2 ? G.deep : G.dark,
+            ] as [P[], string],
+        ),
+        [ell(head[0], head[1], 7, 7, 0, 12), G.deep],
+      ],
+      2.6,
+    );
   atDesk(
     p,
     act(
@@ -916,10 +1244,10 @@ export const scene = (s: Shot): { parts: Part[]; spots: Spot[] } => {
       0.62,
       {
         hands: [
-          [-50, -146],
-          [-26, -136],
+          [-81, -213],
+          [-44, -192],
         ],
-        handAng: [-2.4, -2.2],
+        handAng: [-2.5, -2.3],
         look: -1,
         mouth: fetching ? "o" : "flat",
         brows: fetching ? "up" : "cross",
@@ -928,7 +1256,7 @@ export const scene = (s: Shot): { parts: Part[]; spots: Spot[] } => {
       },
       true,
     ),
-    [...desk(220, ROOF - 86, 200, 86), solid([[teleShape, G.brass]], 3)],
+    [...desk(220, ROOF - 86, 200, 86), tripod, spyglass],
   );
   // the balloon: tethered low until the case opens, then it goes up on its string
   const rise =
@@ -1120,7 +1448,33 @@ export const scene = (s: Shot): { parts: Part[]; spots: Spot[] } => {
         },
       ],
     ),
+    // the magnifier stands on a weighted foot, so it waits on the desk when nobody is looking
+    solid(
+      [
+        [
+          sm(
+            [
+              [314, dTop],
+              [318, dTop - 10],
+              [342, dTop - 10],
+              [346, dTop],
+            ],
+            true,
+            3,
+          ),
+          G.deep,
+        ],
+      ],
+      3,
+    ),
     lines([
+      {
+        pts: [
+          [330, dTop - 8],
+          [340, dTop - 40 + mag],
+        ],
+        w: 6,
+      },
       {
         pts: [
           [340, dTop - 40 + mag],
@@ -1196,7 +1550,7 @@ export const scene = (s: Shot): { parts: Part[]; spots: Spot[] } => {
     ],
   );
   // PATIENCE: the form arrives here. Startled while it flies in, then counting your hurry slips.
-  const arriving = reviewing && t < 1.4,
+  const arriving = reviewing && t >= 1 && t < 1.9,
     landed = reviewing || phase === "countdown";
   const ab: Part[] = [],
     ax0 = 1004,
@@ -1292,7 +1646,7 @@ export const scene = (s: Shot): { parts: Part[]; spots: Spot[] } => {
       ),
     );
   if (arriving) {
-    const k = ease(t / 1.2),
+    const k = ease((t - 1) / 0.8),
       at: P = [lerp(1110, 1020, k), lerp(290, 306, k)];
     p.push(speed([at[0] + 70, at[1] - 8], [at[0] + 10, at[1]], 3, 12));
     p.push(...form(at, lerp(-0.6, -0.3, k), 0.6));
@@ -1401,6 +1755,65 @@ export const scene = (s: Shot): { parts: Part[]; spots: Spot[] } => {
     solid([[rect(XL + 6, r0, 380, F1), G.mid]], 3.4, [
       { pts: rect(150, r0 + 40, 340, r0 + 150), w: 3, closed: true },
     ]),
+  );
+  // the window looks out on the same sky as the roof
+  p.push(
+    solid([[rect(150, r0 + 40, 340, r0 + 150), G.sky]], 3, [
+      {
+        pts: [
+          [245, r0 + 40],
+          [245, r0 + 150],
+        ],
+        w: 5,
+      },
+      {
+        pts: [
+          [150, r0 + 95],
+          [340, r0 + 95],
+        ],
+        w: 5,
+      },
+      {
+        pts: [
+          [166, r0 + 58],
+          [190, r0 + 82],
+        ],
+        w: 2.4,
+        col: G.white,
+      },
+    ]),
+  );
+  p.push(solid([[rect(140, r0 + 150, 350, r0 + 162), G.deep]], 3));
+  p.push(
+    solid(
+      [
+        [
+          sm(
+            [
+              [184, r0 + 150],
+              [180, r0 + 122],
+              [186, r0 + 104],
+              [196, r0 + 104],
+              [200, r0 + 122],
+              [198, r0 + 150],
+            ],
+            true,
+            3,
+          ),
+          G.dark,
+        ],
+        [
+          [
+            [176, r0 + 150],
+            [206, r0 + 150],
+            [202, r0 + 132],
+            [180, r0 + 132],
+          ],
+          G.deep,
+        ],
+      ],
+      2.6,
+    ),
   );
   p.push(solid([[rect(380, r0, 404, F1), G.deep]], 3.4));
   p.push(solid([[rect(380, r0 + 90, 404, r0 + 124), INK]], 2.4));
@@ -2189,6 +2602,7 @@ export const scene = (s: Shot): { parts: Part[]; spots: Spot[] } => {
   }
   // closed for the day: the lights go down
   if (phase === "expired") p.push(flat(rect(0, 0, W, H), "#000000", 0.35));
+  p.push(...pops);
   return { parts: p, spots };
 };
 
