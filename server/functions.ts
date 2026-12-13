@@ -8,6 +8,9 @@ import { office } from "./client";
 import { append, change, purge } from "./store";
 import { observe } from "./weather";
 
+const failOnce =
+  process.env.OFFICE_FAIL_ONCE === "1" && process.env.INNGEST_DEV === "1";
+
 const weather = office.createFunction(
   {
     id: "weather",
@@ -114,6 +117,10 @@ const verify = office.createFunction(
         timeout: "10s",
       });
       const review = await step.run("check-evidence-" + n, async () => {
+        // Day 1 proof: fail this later step once. The retry must reuse the
+        // memoized weather and question. Only honoured by the dev server.
+        if (failOnce && n === 0 && attempt === 0)
+          throw Error("Fail-once drill: clerk dropped the file");
         const row = await change(id, null, (r) => {
           if (
             r.file.phase === "review" &&

@@ -25,6 +25,21 @@ Run `node tests/office.mjs` while both services are up. The [smoke test](../test
 - Compare the heat and current-weather runs. Look for the invoked weather function, the question checkpoint, matching answer waits, review sleep and final stamp delay. The heat case is withdrawn during the delay. Its record must still be withdrawn after the other case is verified.
 - The [case endpoint](../app/api/cases/route.ts) checks a per-tab secret and saves commands before publishing events. The test replays one hurry command and checks that only one slip is recorded. Refresh a browser tab during review to check restoration. The case expires after 24 hours and daily cleanup at 05:00 UTC removes expired records.
 
+## Day 1 · Durable retry drill
+
+Start Next.js with `OFFICE_FAIL_ONCE=1`. The switch only works with `INNGEST_DEV=1`, so it can't fire in production. With it on, the [workflow](functions.ts) throws once in `check-evidence-0`, the first step after the answer wait. Then run `node tests/retry.mjs`. The [drill](../tests/retry.mjs) files a current-weather case, answers it and checks that the answer was matched on attempt 2 with the same weather reading, challenge and question entry. It then waits for the verdict. Leave the switch off for every other test, because it slows down every case.
+
+Observed locally on December 12, 2026, against a freshly started dev server. The `verify` trace showed `check-evidence-0` failing on attempt 0 and completing on attempt 1. `weather-desk` and `issue-question` each ran once, and the dev server listed exactly one `weather` run. The case reached a verdict with its Open-Meteo reading unchanged.
+
+## Days 4 and 5 · Matched answers and cancelled stamps
+
+With both servers running and `OFFICE_FAIL_ONCE` unset, run `node tests/correlation.mjs`. The [drill](../tests/correlation.mjs) opens two cold sample cases that wait for answers at the same time.
+
+- **Day 4.** It answers only the first case. That case records "Matched answer", meaning the `office/answered` event matched its `data.caseId` wait. The second case is still at the question three seconds later, then gets its own match once answered.
+- **Day 5.** It withdraws the first case during the stamp countdown. The drill reads both `verify` runs from the dev server. The withdrawn run must be `CANCELLED` by `cancelOn` and have no `stamp` step. The other run must be `COMPLETED` with a `stamp` step. A cancelled status shows that Inngest stopped the sleeping run. The stamp step's stored-phase check is only a backstop.
+
+Observed locally on December 12, 2026. The answered case matched while the other stayed at the question. The withdrawn run ended `CANCELLED` after `stamp-delay`, and the verified run ended `COMPLETED` with `stamp`.
+
 ## Day 12 · Certificate clerks
 
 Set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in the server environment using a [Workers AI token](https://developers.cloudflare.com/workers-ai/get-started/rest-api/). Restart Next.js. Run `node --env-file=.env.local tests/cloudflare.mjs` for two live requests with fictional evidence. Add `--all` to compare both voices across all seven exhibits (14 requests). Run `npm test` for offline checks including invalid output and provider timeouts.
@@ -42,6 +57,8 @@ Keep the development server private. Production uses Inngest Cloud with Workers 
 Tested with Node 24.13.1, PostgreSQL 14.18, Inngest SDK 4.27.0 and Dev Server 1.53.0. The integration test reached both verified and withdrawn states with Open-Meteo available. A 375px Chromium run restored seven hurry slips after refresh. With Ollama running and `OLLAMA_MODEL=qwen2.5:0.5b`, run `node --env-file=.env.local tests/model.mjs` to check both prompts against the same evidence. Both returned the expected pigeon, count and verdict in the structured output test. Run `npm test` to check rejection of inaccurate entries.
 
 The local dashboard shows workflow traces. Its [Experiments](http://127.0.0.1:8288/ai/experiments) and [Scores](http://127.0.0.1:8288/ai/scores) pages say that results require Inngest Cloud. Local score submission alone does not verify hosted attribution.
+
+Hosted attribution, observed on December 12, 2026 in the Inngest Cloud Experiments view for `certificate-clerks-v2` (owner login), from production cases. There were 7 runs: investigator 3 and bureaucrat 4. The mean `evidence-fidelity` was 1 for investigator and 0.5 for bureaucrat, and the dashboard recommended investigator. The bureaucrat score shows that failed fidelity checks were scored 0 rather than skipped. A judge without a login can see each case's variant and score submission under **Inspect the paperwork**.
 
 ## Inspection checks
 
