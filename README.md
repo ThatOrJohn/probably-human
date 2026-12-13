@@ -23,7 +23,7 @@ The [form and case log](app/page.tsx) use a [local reducer and sample deck](app/
 
 Open the browser console while you play. The [narrator](app/narrator.ts) prints each case record with the workflow primitive behind it, plus staff commentary. It marks simulated records as simulated. Checked locally against a connected case on December 12, 2026.
 
-For real workflows, follow the [connected office setup and smoke test](server/README.md). The [Inngest functions](server/functions.ts) use PostgreSQL, current weather for Pueblo, Colorado and a cancellable stamp delay. The verdict stays fictional. The twelve-day proof checklist below is still in progress.
+For real workflows, follow the [connected office setup and smoke test](server/README.md). The [Inngest functions](server/functions.ts) use PostgreSQL, current weather for Pueblo, Colorado and a cancellable stamp delay. The verdict stays fictional. See the [twelve primitives](#twelve-primitives-one-verification) for code links and evidence.
 
 Run `npm test` for the [case tests](tests/case.test.mjs), `npm run typecheck` for strict TypeScript checks and `npm run build` for a production build.
 
@@ -107,22 +107,22 @@ Use Next.js App Router, TypeScript, React, Inngest, a small Postgres database an
 
 ## Twelve primitives, one verification
 
-Use cooperating Inngest functions. The table is a proposed proof plan. Check each row against the [course repo](https://github.com/inngest/12-days-of-workflows) and add a source link plus reproducible evidence when implemented.
+Cooperating Inngest functions, each checked against the matching [course exercise](https://github.com/inngest/12-days-of-workflows). Every row links to its code and to evidence you can reproduce, with what was observed. All runs were observed locally with the Inngest Dev Server on December 12, 2026, except Day 12, which was scored in Inngest Cloud from production cases.
 
-| Day | Primitive | Actual workflow behavior | How to prove it |
-| --- | --- | --- | --- |
-| 1 | Durable steps | Checkpoint the weather and challenge before sending evidence to review. | Fail one later step once. The clerk retries without changing the question or refetching weather. |
-| 2 | Fail fast | Offer “Actually, I am a robot.” Record an honest-robot receipt and stop human processing with a non-retriable error. | One attempt, no weather request, no stuck UI. |
-| 3 | Invoke | Invoke the weather desk with its own retry budget. | Inspect the child run and exercise its outage fallback. |
-| 4 | Wait for event | Wait for the answer correlated to this case. | Answer in one of two tabs. Only that case proceeds. |
-| 5 | Sleep and cancel | Sleep before stamping. Cancel the pending run on a matching withdrawal. | Withdraw mid-countdown. No certificate appears later. |
-| 6 | Concurrency keys | Allow one inspection at a time per case, with different cases progressing independently. | Compare overlapping cases and serialized inspections within each. |
-| 7 | Throttling | Limit starts of outbound weather jobs across cases. | Run a bounded cache-miss burst and inspect start times. |
-| 8 | Debounce | Collapse a burst of Hurry up events by case into one escalation after a quiet interval. Keep the raw count. | Seven presses, seven slips, one escalation. |
-| 9 | Fan-out | Dispatch separate evidence checks for answer, weather context, patience and paperwork. | One case produces four independently traceable jobs. |
-| 10 | Priority | Give a debounced expedited review higher priority than ordinary pending jobs at the same inspection desk. | Queue work behind a busy desk and show actual start order. No preemption assumed. |
-| 11 | Batching | Batch inspection reports by case into a single dossier write on size or timeout. | Show batch size and confirm no cross-case mixing. Reconcile partial batches by unique report ID. |
-| 12 | Agent Evals | Compare two AI clerk prompts on real cases. Score fidelity to answer, count and verdict plus length. | Show assigned variant and attributed score. Test both variants and a deliberately inaccurate sample. |
+| Day | Primitive | Workflow behavior | Code | Evidence |
+| --- | --- | --- | --- | --- |
+| 1 | Durable steps | Checkpoint the weather and question before review. | [`check-evidence`](server/functions.ts#L119) | [Retry drill](server/README.md#day-1--durable-retry-drill): the step after the answer wait fails once and passes on attempt 2. The weather desk and question ran once each. |
+| 2 | Fail fast | “Actually, I am a robot” saves a receipt, then stops with a non-retriable error. | [`NonRetriableError`](server/functions.ts#L62) | [Reproduce a run](server/README.md#reproduce-a-run): the run failed on its only attempt, right after intake, with no weather run. |
+| 3 | Invoke | Invoke the weather desk as its own function, with its own retry budget and a 20 s timeout. | [`step.invoke`](server/functions.ts#L65) | [Reproduce a run](server/README.md#reproduce-a-run): a child `weather` run fetched Open-Meteo. *The outage fallback has not yet been forced.* |
+| 4 | Wait for event | Wait for the answer that matches this case. | [`waitForEvent`](server/functions.ts#L114) | [Two-case drill](server/README.md#days-4-and-5--matched-answers-and-cancelled-stamps): only the answered case moved on. |
+| 5 | Sleep and cancel | Sleep before stamping. A matching withdrawal cancels the run. | [`cancelOn`](server/functions.ts#L51), [`sleepUntil`](server/functions.ts#L273) | [Two-case drill](server/README.md#days-4-and-5--matched-answers-and-cancelled-stamps): the withdrawn run ended `CANCELLED` with no stamp step. |
+| 6 | Concurrency keys | One inspection at a time per case. Different cases progress independently. | [`concurrency`](server/inspections.ts#L50) | [Inspection checks](server/README.md#inspection-checks) |
+| 7 | Throttling | Limit how often weather jobs start, across all cases. | [`throttle`](server/functions.ts#L17) | [Inspection checks](server/README.md#inspection-checks): measured start times. |
+| 8 | Debounce | Collapse a burst of Hurry up presses into one escalation. Keep the raw count. | [`debounce`](server/inspections.ts#L16) | [Inspection checks](server/README.md#inspection-checks): seven presses, seven slips, one escalation. |
+| 9 | Fan-out | One step sends four evidence-check events. Each starts its own inspection run. | [`dispatch-inspections`](server/functions.ts#L143) | [Inspection checks](server/README.md#inspection-checks) |
+| 10 | Priority | An expedited review jumps ahead of ordinary jobs queued at the same desk. | [`priority`](server/inspections.ts#L51) | [Inspection checks](server/README.md#inspection-checks): actual start order. |
+| 11 | Batching | Batch each case's inspection reports into one dossier write, by size or timeout. | [`batchEvents`](server/inspections.ts#L150) | [Inspection checks](server/README.md#inspection-checks): batches of 3 + 1 and 4, no cross-case mixing. |
+| 12 | Agent Evals | Two AI clerk voices on real cases, scored for evidence fidelity. | [`group.experiment`](server/functions.ts#L188), [`score.experiment`](server/functions.ts#L215) | [Certificate clerks](server/README.md#day-12--certificate-clerks): 7 hosted runs. Investigator 1.0, bureaucrat 0.5 ([screenshot](evidence/certificate-clerks-v2.png)). |
 
 **Integration risks to test early**
 

@@ -15,14 +15,16 @@ npm run dev -- --hostname 127.0.0.1 --port 4489
 npm run office
 ```
 
+Wait until the app appears on the dev server's Apps page before sending a case. Events sent before the app has registered are dropped, so no run starts.
+
 Open [the office](http://127.0.0.1:4489) and [local Inngest runs](http://127.0.0.1:8288/runs). Checking the box requests weather for Pueblo, Colorado. The office never requests the visitor’s location. The [weather desk](weather.ts) requests [Open-Meteo current conditions](https://open-meteo.com/en/docs) with a ten-minute cache. At 95°F or above the desk issues heat, at 32°F or below cold, otherwise pigeon. An unavailable reading issues the indoor pigeon test. Wind and rain are recorded for future challenges.
 
 ## Reproduce a run
 
 Run `node tests/office.mjs` while both services are up. The [smoke test](../tests/office.mjs) submits an honest robot, a heat sample and a current-weather case. Check the printed weather source. An outage can still complete the test with the fallback.
 
-- In the [workflow](functions.ts), the honest robot ends with a deliberate non-retriable error. Its receipt is already saved. There should be no weather invocation for that run.
-- Compare the heat and current-weather runs. Look for the invoked weather function, the question checkpoint, matching answer waits, review sleep and final stamp delay. The heat case is withdrawn during the delay. Its record must still be withdrawn after the other case is verified.
+- In the [workflow](functions.ts), the honest robot ends with a deliberate non-retriable error. Its receipt is already saved. There should be no weather invocation for that run. Observed on December 12, 2026: the `verify` run failed on its only attempt, right after `intake`, with no `weather` run. The failure handler left the case's phase as robot.
+- Compare the heat and current-weather runs. Look for the invoked weather function, the question checkpoint, matching answer waits, review sleep and final stamp delay. The heat case is withdrawn during the delay. Its record must still be withdrawn after the other case is verified. Observed on December 12, 2026: the current-weather case invoked a child `weather` run that fetched Open-Meteo, and the parent continued with that result.
 - The [case endpoint](../app/api/cases/route.ts) checks a per-tab secret and saves commands before publishing events. The test replays one hurry command and checks that only one slip is recorded. Refresh a browser tab during review to check restoration. The case expires after 24 hours and daily cleanup at 05:00 UTC removes expired records.
 
 ## Day 1 · Durable retry drill
@@ -58,7 +60,9 @@ Tested with Node 24.13.1, PostgreSQL 14.18, Inngest SDK 4.27.0 and Dev Server 1.
 
 The local dashboard shows workflow traces. Its [Experiments](http://127.0.0.1:8288/ai/experiments) and [Scores](http://127.0.0.1:8288/ai/scores) pages say that results require Inngest Cloud. Local score submission alone does not verify hosted attribution.
 
-Hosted attribution, observed on December 12, 2026 in the Inngest Cloud Experiments view for `certificate-clerks-v2` (owner login), from production cases. There were 7 runs: investigator 3 and bureaucrat 4. The mean `evidence-fidelity` was 1 for investigator and 0.5 for bureaucrat, and the dashboard recommended investigator. The bureaucrat score shows that failed fidelity checks were scored 0 rather than skipped. A judge without a login can see each case's variant and score submission under **Inspect the paperwork**.
+Hosted attribution, observed on December 12, 2026 in the Inngest Cloud Experiments view for `certificate-clerks-v2` (owner login), from production cases. There were 7 runs: investigator 3 and bureaucrat 4. The mean `evidence-fidelity` was 1 for investigator and 0.5 for bureaucrat, and the dashboard recommended investigator. The bureaucrat score shows that failed fidelity checks were scored 0 rather than skipped. ![Inngest Cloud Experiments view for certificate-clerks-v2: 7 runs, investigator 3 and bureaucrat 4; evidence-fidelity 100 for investigator and 50 for bureaucrat; investigator recommended](../evidence/certificate-clerks-v2.png)
+
+A judge without a login can see each case's variant and score submission under **Inspect the paperwork**.
 
 ## Inspection checks
 
