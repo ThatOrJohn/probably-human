@@ -3,7 +3,7 @@ import { inspections, inspectEvent, dossierEvent } from "./inspections";
 import { required, complete } from "./dossier";
 import { faithful, write } from "./clerk";
 import { findings } from "../app/case";
-import { experiment, NonRetriableError } from "inngest";
+import { experiment, NonRetriableError, RetryAfterError } from "inngest";
 import { office } from "./client";
 import { append, change, purge } from "./store";
 import { observe } from "./weather";
@@ -27,7 +27,12 @@ const weather = office.createFunction(
           conditions: await observe(),
         };
       } catch (error) {
-        if (!attempt) throw error;
+        // Retry once, soon: the default backoff (about 30 s) outlasts the
+        // 20 s invoke timeout, so the caller would never see this fallback.
+        if (!attempt)
+          throw new RetryAfterError("Weather office unreachable", 2000, {
+            cause: error,
+          });
         return { ...timing, conditions: { source: "Unavailable" as const } };
       }
     });

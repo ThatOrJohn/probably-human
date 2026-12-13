@@ -113,7 +113,7 @@ Cooperating Inngest functions, each checked against the matching [course exercis
 | --- | --- | --- | --- | --- |
 | 1 | Durable steps | Checkpoint the weather and question before review. | [`check-evidence`](server/functions.ts#L119) | [Retry drill](server/README.md#day-1--durable-retry-drill): the step after the answer wait fails once and passes on attempt 2. The weather desk and question ran once each. |
 | 2 | Fail fast | “Actually, I am a robot” saves a receipt, then stops with a non-retriable error. | [`NonRetriableError`](server/functions.ts#L62) | [Reproduce a run](server/README.md#reproduce-a-run): the run failed on its only attempt, right after intake, with no weather run. |
-| 3 | Invoke | Invoke the weather desk as its own function, with its own retry budget and a 20 s timeout. | [`step.invoke`](server/functions.ts#L65) | [Reproduce a run](server/README.md#reproduce-a-run): a child `weather` run fetched Open-Meteo. *The outage fallback has not yet been forced.* |
+| 3 | Invoke | Invoke the weather desk as its own function, with its own quick retry and a 20 s timeout. | [`step.invoke`](server/functions.ts#L65) | [Reproduce a run](server/README.md#reproduce-a-run): a child `weather` run fetched Open-Meteo. [Outage drill](server/README.md#day-3--weather-outage-drill): with the host broken, the child retried and returned the indoor fallback in 1.9 s. |
 | 4 | Wait for event | Wait for the answer that matches this case. | [`waitForEvent`](server/functions.ts#L114) | [Two-case drill](server/README.md#days-4-and-5--matched-answers-and-cancelled-stamps): only the answered case moved on. |
 | 5 | Sleep and cancel | Sleep before stamping. A matching withdrawal cancels the run. | [`cancelOn`](server/functions.ts#L51), [`sleepUntil`](server/functions.ts#L273) | [Two-case drill](server/README.md#days-4-and-5--matched-answers-and-cancelled-stamps): the withdrawn run ended `CANCELLED` with no stamp step. |
 | 6 | Concurrency keys | One inspection at a time per case. Different cases progress independently. | [`concurrency`](server/inspections.ts#L50) | [Inspection checks](server/README.md#inspection-checks) |
@@ -146,7 +146,7 @@ Cooperating Inngest functions, each checked against the matching [course exercis
 The brief calls for one silly, kind, extravagantly overengineered task using all twelve primitives. Judges need a working public deployment and public GitHub repository. The daily raffle is separate.
 
 - [ ] Test the public deployment and repository signed out. Check a fresh mobile session and a keyboard-only run.
-- [ ] Verify all twelve primitives, including a real experiment score. Link code and sanitized evidence from the README.
+- [x] Verify all twelve primitives, including a real experiment score. Link code and sanitized evidence from the README.
 - [ ] Rehearse a short demo. Open the labeled heat sample case (live December weather won't reach 95°F), pick the buckle, mash Hurry up, show the resulting accusation, then expand the paperwork to reveal the real workflow. Replay with the ice cube.
 - [ ] Prepare the URLs, entrant details, pitch and twelve-primitive confirmation for the form.
 

@@ -33,6 +33,14 @@ Start Next.js with `OFFICE_FAIL_ONCE=1`. The switch only works with `INNGEST_DEV
 
 Observed locally on December 12, 2026, against a freshly started dev server. The `verify` trace showed `check-evidence-0` failing on attempt 0 and completing on attempt 1. `weather-desk` and `issue-question` each ran once, and the dev server listed exactly one `weather` run. The case reached a verdict with its Open-Meteo reading unchanged.
 
+## Day 3 · Weather outage drill
+
+With both servers running, change the Open-Meteo host in [weather.ts](weather.ts) to a domain that does not resolve. Check the box with live weather, or run a current-weather case from any test. Put the host back afterwards.
+
+The invoked [weather desk](functions.ts) retries once. It throws a `RetryAfterError` so the second attempt comes after two seconds. Inngest's default backoff, about 30 seconds, would outlast the 20-second invoke timeout. The second attempt returns `Unavailable`, and the case gets the indoor pigeon test. If the child run cannot answer at all, the parent's timeout fallback issues the same test.
+
+Observed locally on December 12, 2026. Before the retry delay, the child's second attempt came 30 seconds after the first. The parent's invoke timed out at 20 seconds and used its own fallback, so the visitor waited 20 seconds and the question entry lost its invoke label. With the retry delay, the child run failed on attempt 1 and returned the fallback on attempt 2. The parent's `weather-desk` step completed in 1.9 seconds. The paperwork recorded "Invoke · Throttle", attempt 2, outcome Fallback, and the case reached a verdict.
+
 ## Days 4 and 5 · Matched answers and cancelled stamps
 
 With both servers running and `OFFICE_FAIL_ONCE` unset, run `node tests/correlation.mjs`. The [drill](../tests/correlation.mjs) opens two cold sample cases that wait for answers at the same time.
