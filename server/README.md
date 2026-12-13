@@ -60,7 +60,9 @@ Tested with Node 24.13.1, PostgreSQL 14.18, Inngest SDK 4.27.0 and Dev Server 1.
 
 The local dashboard shows workflow traces. Its [Experiments](http://127.0.0.1:8288/ai/experiments) and [Scores](http://127.0.0.1:8288/ai/scores) pages say that results require Inngest Cloud. Local score submission alone does not verify hosted attribution.
 
-Hosted attribution, observed on December 12, 2026 in the Inngest Cloud Experiments view for `certificate-clerks-v2` (owner login), from production cases. There were 7 runs: investigator 3 and bureaucrat 4. The mean `evidence-fidelity` was 1 for investigator and 0.5 for bureaucrat, and the dashboard recommended investigator. The bureaucrat score shows that failed fidelity checks were scored 0 rather than skipped. ![Inngest Cloud Experiments view for certificate-clerks-v2: 7 runs, investigator 3 and bureaucrat 4; evidence-fidelity 100 for investigator and 50 for bureaucrat; investigator recommended](../evidence/certificate-clerks-v2.png)
+Hosted attribution, observed on December 12, 2026 in the Inngest Cloud Experiments view for `certificate-clerks-v2` (owner login), from production cases. There were 7 runs: investigator 3 and bureaucrat 4. The mean `evidence-fidelity` was 1 for investigator and 0.5 for bureaucrat, and the dashboard recommended investigator. The bureaucrat score shows that failed fidelity checks were scored 0 rather than skipped.
+
+![Inngest Cloud Experiments view for certificate-clerks-v2: 7 runs, investigator 3 and bureaucrat 4; evidence-fidelity 100 for investigator and 50 for bureaucrat; investigator recommended](../evidence/certificate-clerks-v2.png)
 
 A judge without a login can see each case's variant and score submission under **Inspect the paperwork**.
 
