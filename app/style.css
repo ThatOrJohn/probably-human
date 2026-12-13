@@ -1190,3 +1190,45 @@ main.office article.form {
     width: 62px;
   }
 }
+
+.now, .sound {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.now {
+  justify-content: space-between;
+}
+.sound {
+  flex-shrink: 0;
+  gap: 4px;
+}
+.sound button {
+  border: 1px solid #ae936f;
+  border-radius: 4px;
+  padding: 7px;
+  background: #211a13;
+  color: #fff1d6;
+  font: 600 13px/1.2 "Barlow Condensed", sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+}
+.sound button::before {
+  content: "○ ";
+}
+.sound button[aria-pressed="true"] {
+  color: #211a13;
+  background: #fff1d6;
+}
+.sound button[aria-pressed="true"]::before {
+  content: "● ";
+}
+.sound button:is(:hover, :focus-visible) {
+  outline: 2px solid #fff1d6;
+  outline-offset: 1px;
+}
+@media (max-width: 480px) {
+  .now {
+    flex-wrap: wrap;
+  }
+}

@@ -6,6 +6,7 @@
 // Reduced motion holds each pose: one drawing per change of state, no line boil, no grain.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Case } from "../case";
+import { Sound } from "./sound";
 import type { Env, Layer } from "./vendor/core";
 import { draw, H, roster, W, type Desk, type Shot, type Tag } from "./scene";
 
@@ -225,7 +226,8 @@ export function Stage({
         </div>
       </div>
       <p className="now">
-        <b>Now</b> {caption(file.phase, tags)}
+        <span><b>Now</b> {caption(file.phase, tags)}</span>
+        <Sound file={file} />
       </p>
     </>
   );
