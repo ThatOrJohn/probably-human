@@ -34,7 +34,12 @@ function remark(
       "I’d like to speak to YOUR manager.",
     ];
     return (
-      complaints[count - 1] ?? `That’s ${count} slips. I’m building a nest.`
+      complaints[count - 1] ??
+      (count < 10
+        ? `That’s ${count} slips. Accounts has filed a complaint.`
+        : count < 18
+          ? "We’ve lost sight of the sweeper’s knees."
+          : "Sweeper? Blink twice if you can hear me.")
     );
   }
   if (phase === "opening") return "I’ll take that checkmark as evidence.";

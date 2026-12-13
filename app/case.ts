@@ -178,12 +178,28 @@ export function findings(s: Case) {
   const score = (97.9 - s.answer * 1.3 - Math.min(s.count, 20) * 0.4).toFixed(
     1,
   );
-  const verdict = s.count ? "Human, with reservations" : "Probably human";
-  const patience = s.count
-    ? s.count +
-      " hurry slip" +
-      (s.count === 1 ? "" : "s") +
-      ". Impatience confirmed."
-    : "No hurry slips. Suspiciously patient.";
+  const n = s.count,
+    slips = n + " hurry slip" + (n === 1 ? "" : "s") + ". ";
+  const verdict = !n
+    ? "Probably human"
+    : n < 5
+      ? "Human, with reservations"
+      : n < 10
+        ? "Human, subject of a complaint"
+        : n < 18
+          ? "Human, under inquiry"
+          : "Human. A clerk is still missing.";
+  const patience = !n
+    ? "No hurry slips. Suspiciously patient."
+    : slips +
+      (n < 5
+        ? "Impatience confirmed."
+        : n < 10
+          ? "A colleague has filed " +
+            (n - 4) +
+            " complaints about the sweeper."
+          : n < 18
+            ? "The pile is now taller than the sweeper's knees."
+            : "The sweeper is somewhere under them. Please stop.");
   return { item, gag, score, verdict, patience };
 }

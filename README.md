@@ -75,7 +75,7 @@ The office is a 1930s rubber-hose cartoon, cut away from the side like a doll's 
 
 - **Roof** — the weather desk. The balloon goes up while the weather is fetched.
 - **Floor 2** — the four inspectors (Exhibits, Meteorology, Patience, Stapling) and Gary from HR. Hurry slips pile up at Patience and Gary yells when you are expedited.
-- **Floor 1** — reception takes your checkmark through the slot, the filing clerk holds one sheet per filed report, and a sweeper clears hurry slips.
+- **Floor 1** — reception takes your checkmark through the slot, the filing clerk holds one sheet per filed report, and a sweeper clears hurry slips. Hurry up escalates: from the fifth slip a second clerk in a bowler files one complaint per slip about the sweeper, from the tenth the pile starts burying the sweeper, and from the eighteenth only his broom waves above it. The verdict, Gary and the narrator escalate at the same counts.
 - **Basement** — the stamp lowers through the countdown and lands on your certificate. The shredder takes withdrawals.
 
 Whoever the workflow is waiting on works frantically under a spotlight, and the rest of the office goes dark and goofs off: dozing, reading the paper behind a raised newspaper, sipping coffee, whistling, playing with a yo-yo or throwing paper planes. An inspector joins in as soon as their report is filed. On a verdict the lights come up and the whole office cheers.

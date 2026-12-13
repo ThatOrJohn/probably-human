@@ -277,7 +277,13 @@ export const roster = (s: Shot): Tag[] => {
       1360,
       530,
       on.sweeper,
-      "sweeping up your hurry slips",
+      s.count >= 18
+        ? "buried in your hurry slips"
+        : s.count >= 10
+          ? "losing to your hurry slips"
+          : s.count >= 5
+            ? "sweeping, under formal complaint"
+            : "sweeping up your hurry slips",
       "whistling",
       "debounce · priority",
     ),
@@ -1642,7 +1648,83 @@ export const scene = (s: Shot): { parts: Part[]; spots: Spot[] } => {
         ],
       ),
     );
-  const sweep = s.count > 0 && live ? alt() * 22 : 0;
+  // COMPLAINTS: from the fifth slip a second clerk files complaints about the first, one form per slip
+  if (s.count >= 5 && phase !== "expired") {
+    const ranting = s.hurryAge < 1.2 && live;
+    for (let i = 0; i < Math.min(s.count - 4, 12); i++)
+      p.push(
+        solid(
+          [
+            [
+              rect(
+                1046 + (i % 2) * 3,
+                F1 - 9 - i * 7,
+                1100 + (i % 2) * 3,
+                F1 - 1 - i * 7,
+              ),
+              G.white,
+            ],
+          ],
+          2.2,
+        ),
+      );
+    const jab = ranting ? beat(0) * 10 : 0;
+    p.push(
+      ...clerk([1150, F1], 0.72, {
+        hands: [
+          [-46, -128],
+          [74 + jab, -168 - jab],
+        ],
+        grip: [Math.PI * 0.5, null],
+        look: 1,
+        mouth: ranting ? "yell" : "flat",
+        brows: "cross",
+        hat: "bowler",
+        glasses: true,
+        vest: G.dark,
+      }),
+    );
+    // the clipboard of grievances
+    p.push(
+      solid([[rect(1102, F1 - 126, 1136, F1 - 80), G.white]], 2.6, [
+        {
+          pts: [
+            [1108, F1 - 112],
+            [1130, F1 - 112],
+          ],
+          w: 1.8,
+        },
+        {
+          pts: [
+            [1108, F1 - 102],
+            [1130, F1 - 102],
+          ],
+          w: 1.8,
+        },
+        {
+          pts: [
+            [1108, F1 - 92],
+            [1124, F1 - 92],
+          ],
+          w: 1.8,
+        },
+      ]),
+    );
+    if (ranting)
+      p.push(
+        lines(
+          [0, 1, 2].map((k) => ({
+            pts: [
+              [1150 + (k - 1) * 22, F1 - 172 - (k === 1 ? 14 : 0)],
+              [1150 + (k - 1) * 34, F1 - 196 - (k === 1 ? 22 : 0)],
+            ] as P[],
+            w: 3,
+          })),
+        ),
+      );
+  }
+  const buried = s.count >= 10 && phase !== "expired";
+  const sweep = s.count > 0 && live && s.count < 18 ? alt() * 22 : 0;
   p.push(
     ...act("sweeper", [1440, F1], 0.8, {
       hands: [
@@ -1655,6 +1737,9 @@ export const scene = (s: Shot): { parts: Part[]; spots: Spot[] } => {
       brows: "cross",
       vest: G.deep,
       lean: -0.08,
+      ...(buried
+        ? { mouth: "o" as const, brows: "up" as const, eyes: "open" as const }
+        : {}),
     }),
   );
   p.push(
@@ -1688,6 +1773,85 @@ export const scene = (s: Shot): { parts: Part[]; spots: Spot[] } => {
       3,
     ),
   );
+
+  // BURIED: from the tenth slip the pile swallows the sweeper; past eighteen only his hat shows
+  if (buried) {
+    const mh = Math.min(158, 46 + (s.count - 10) * 14);
+    if (live && !s.still)
+      for (let k = 0; k < 3; k++) {
+        const ph = ((f + k * 4) % 12) / 12;
+        p.push(
+          slip(
+            [lerp(1500, 1450 - k * 20, ph), lerp(590, F1 - mh + 10, ph)],
+            ph * 5 + k,
+            0.8,
+          ),
+        );
+      }
+    p.push(
+      solid(
+        [
+          [
+            sm(
+              [
+                [1340, F1],
+                [1372, F1 - mh * 0.7],
+                [1420, F1 - mh],
+                [1468, F1 - mh * 0.92],
+                [1516, F1 - mh * 0.5],
+                [1540, F1],
+              ],
+              true,
+              4,
+            ),
+            G.white,
+          ],
+        ],
+        3.4,
+      ),
+    );
+    for (let i = 0; i < 7; i++)
+      p.push(
+        slip(
+          [1370 + hash(i, 8) * 150, F1 - 14 - hash(i, 9) * mh * 0.7],
+          (hash(i, 10) - 0.5) * 2,
+          0.7,
+        ),
+      );
+    // a hand waving the broom from the top of the heap
+    if (s.count >= 18) {
+      const wave = s.still ? 0 : Math.sin(f * 0.9) * 12;
+      p.push(
+        lines([
+          {
+            pts: [
+              [1474, F1 - mh + 6],
+              [1490 + wave, F1 - mh - 44],
+            ],
+            w: 6,
+          },
+        ]),
+        solid(
+          [
+            [
+              sm(
+                [
+                  [1478 + wave, F1 - mh - 38],
+                  [1494 + wave, F1 - mh - 64],
+                  [1514 + wave, F1 - mh - 58],
+                  [1504 + wave, F1 - mh - 34],
+                ],
+                true,
+                3,
+              ),
+              G.dark,
+            ],
+          ],
+          3,
+        ),
+      );
+    }
+  }
 
   // ================================================ BASEMENT · the stamp vault
   const cc: P = [1270, GROUND + 80];
