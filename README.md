@@ -4,7 +4,7 @@
 
 Checking one box summons a weather bureau, four inspectors and an AI clerk. Demand faster service and the department will enter your impatience into evidence.
 
-[**Play the live office**](https://probably-human-gamma.vercel.app/) · [Run locally](#run-locally) · [Explore all twelve Inngest primitives](#twelve-primitives-one-verification)
+[**Play the live office**](https://probably-human-gamma.vercel.app/) · [Mission Control](#under-the-hood) · [Run locally](#run-locally) · [Explore all twelve Inngest primitives](#twelve-primitives-one-verification)
 
 ![The cartoon office waits for a pigeon identification while a clerk sweeps up four Hurry up slips in a simulated case.](evidence/office.jpg)
 
@@ -14,12 +14,15 @@ Built for the [Inngest × CodeTV build-a-thon](https://www.inngest.com/12-days-o
 
 1. Check **I’m not a robot** and answer the question. If the pigeon moves, follow it.
 2. Press **Hurry up** seven times in quick succession. Watch the sweeper and see what Gary from Management has to say.
-3. Download your certificate, then open **Inspect the paperwork**. Look for seven hurry slips and a single escalation.
-4. Choose **Try again** and **Withdraw application** during the stamp countdown. Watch the basement.
+3. Switch to **Under the Hood**. In Mission Control, watch the Inngest workflow progress in real time. Select **Slips → Reviews** to see seven hurry slips trigger one management review.
+4. Switch back to **Department** and download your certificate, then open **Inspect the paperwork**. Look for seven hurry slips and a single escalation.
+5. Choose **Try again** and **Withdraw application** during the stamp countdown. Watch the basement.
 
 For a shorter investigation, start with **Actually, I am a robot.**
 
 ## Under the Hood
+
+![Mission Control shows two of four inspections complete and seven hurry slips in the event stream during a simulated case.](evidence/mission-control.jpg)
 
 Switch from **Department** to **Under the Hood** at any point. Mission Control follows the same case. Select a workflow node or the slips counter to filter the stream, then expand an event for its timestamp and available timing, attempt and outcome details. After a case closes, use **Replay** or drag the slider to inspect the timeline without running the workflow again.
 
