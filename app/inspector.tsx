@@ -103,7 +103,6 @@ export function Inspector({ file, seconds }: { file: Case; seconds: number }) {
     <button
       type="button"
       className="inspector"
-      aria-label={"Gary from HR. " + line + " Click for more."}
       onClick={() => setClicks(clicks + 1)}
     >
       <Portrait angry={file.count > 0} boss={file.count >= 4} />
@@ -111,7 +110,10 @@ export function Inspector({ file, seconds }: { file: Case; seconds: number }) {
         <small>Gary · {file.count >= 4 ? "Management" : defending ? "Legal" : "HR"}</small>
         <span className="bubble" key={line}>{line}</span>
       </span>
-      <span className="more" aria-hidden>More ›</span>
+      {/* no aria-label: the button is named by what it shows, so voice users can say it */}
+      <span className="more">
+        More<span aria-hidden> ›</span>
+      </span>
     </button>
   );
 }

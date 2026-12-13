@@ -1,12 +1,15 @@
 "use client";
 
 // The office stage: the rubber-hose cutaway, redrawn on a canvas 12 times a second from the case.
+// The drawing runs in a worker on an OffscreenCanvas, so the page stays free for input; browsers
+// without one draw on the page as before. The loop pauses while the stage is scrolled away.
 // The canvas is decoration (aria-hidden); every control, status and verdict stays in HTML.
 // Wide screens see the whole building. Narrow screens follow the active desk.
 // Reduced motion holds each pose: one drawing per change of state, no line boil, no grain.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Case } from "../case";
 import { Sound } from "./sound";
+import type { PaintMsg } from "./paint.worker";
 import type { Env, Layer } from "./vendor/core";
 import { draw, H, roster, W, type Desk, type Shot, type Tag } from "./scene";
 
@@ -24,6 +27,81 @@ const focus = (phase: Case["phase"]): [number, number] =>
           ? [1380, 900]
           : [440, 640];
 const ZOOM = 2.5;
+
+// Where a Shot gets drawn: in a worker when the browser can hand it the canvas, else on the page.
+type Painter = {
+  size(w: number, h: number, scale: number): void;
+  paint(shot: Shot): void;
+  slow(): boolean; // drawings have been taking too long: halve the rate
+  stop(): void;
+};
+const SLOW_MS = 70;
+
+function inWorker(el: HTMLCanvasElement): Painter {
+  const worker = new Worker(new URL("./paint.worker.ts", import.meta.url), {
+    type: "module",
+  });
+  const off = el.transferControlToOffscreen();
+  worker.postMessage({ canvas: off } satisfies PaintMsg, [off]);
+  // one drawing in flight at a time; if the worker falls behind, only the newest Shot waits
+  let busy = false,
+    next: Shot | null = null,
+    slow = 0;
+  const send = (shot: Shot) => {
+    busy = true;
+    worker.postMessage({ shot } satisfies PaintMsg);
+  };
+  worker.onmessage = ({ data }: MessageEvent<{ ms: number }>) => {
+    slow = data.ms > SLOW_MS ? slow + 1 : Math.max(0, slow - 1);
+    busy = false;
+    if (next) {
+      const s = next;
+      next = null;
+      send(s);
+    }
+  };
+  return {
+    size: (w, h, scale) =>
+      worker.postMessage({ size: [w, h, scale] } satisfies PaintMsg),
+    paint: (shot) => (busy ? (next = shot) : send(shot)),
+    slow: () => slow > 3,
+    stop: () => worker.terminate(),
+  };
+}
+
+function onPage(el: HTMLCanvasElement): Painter {
+  const env: Env = {
+    W,
+    H,
+    scale: 1,
+    cache: new Map(),
+    canvas: (w, h): Layer => {
+      const c = document.createElement("canvas");
+      c.width = w;
+      c.height = h;
+      return { canvas: c, ctx: c.getContext("2d")! };
+    },
+  };
+  let slow = 0;
+  return {
+    size: (w, h, scale) => {
+      if (el.width !== w || el.height !== h) {
+        el.width = w;
+        el.height = h;
+      }
+      env.scale = scale;
+    },
+    paint: (shot) => {
+      const ctx = el.getContext("2d");
+      if (!ctx || !el.width || !el.height) return;
+      const t0 = performance.now();
+      draw(ctx, env, shot);
+      slow = performance.now() - t0 > SLOW_MS ? slow + 1 : Math.max(0, slow - 1);
+    },
+    slow: () => slow > 3,
+    stop: () => {},
+  };
+}
 
 function reportsOf(file: Case, connected: boolean, t: number): Desk[] {
   if (connected)
@@ -47,7 +125,8 @@ export function Stage({
   children?: ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
+  const film = useRef<HTMLDivElement>(null);
+  const painter = useRef<Painter | null>(null);
   const latest = useRef({ file, connected, now, still: false });
   const phaseAt = useRef({ phase: file.phase, at: 0 });
   const hurry = useRef({ count: 0, at: -Infinity });
@@ -98,25 +177,18 @@ export function Stage({
   };
 
   useEffect(() => {
-    const el = canvas.current,
+    const holder = film.current,
       wrap = box.current;
-    if (!el || !wrap) return;
-    const cache = new Map<string, unknown>();
-    const env: Env = {
-      W,
-      H,
-      scale: 1,
-      cache,
-      canvas: (w, h): Layer => {
-        const c = document.createElement("canvas");
-        c.width = w;
-        c.height = h;
-        return { canvas: c, ctx: c.getContext("2d")! };
-      },
-    };
+    if (!holder || !wrap) return;
+    // a fresh canvas per run: a canvas can be handed to a worker only once
+    const el = document.createElement("canvas");
+    holder.replaceChildren(el);
+    const p =
+      "transferControlToOffscreen" in el ? inWorker(el) : onPage(el);
+    painter.current = p;
     let frame = 0,
       timer = 0,
-      slow = 0,
+      onScreen = true,
       stopped = false;
     const fit = () => {
       const r = wrap.getBoundingClientRect(),
@@ -127,35 +199,33 @@ export function Stage({
         1,
         (cssW * Math.min(devicePixelRatio || 1, 2)) / W,
       );
-      const w = Math.round(W * scale),
-        h = Math.round(H * scale);
-      if (el.width !== w || el.height !== h) {
-        el.width = w;
-        el.height = h;
-      }
-      env.scale = scale;
+      p.size(Math.round(W * scale), Math.round(H * scale), scale);
     };
-    const paint = () => {
-      const ctx = el.getContext("2d");
-      if (!ctx || !el.width || !el.height) return;
-      const t0 = performance.now();
-      draw(ctx, env, shotFor(frame, t0));
-      // a slow device drops to six drawings a second rather than stutter
-      slow = performance.now() - t0 > 70 ? slow + 1 : Math.max(0, slow - 1);
-    };
+    const paint = () =>
+      p.paint(
+        still
+          ? { ...shotFor(0, performance.now()), still: true, t: 99 }
+          : shotFor(frame, performance.now()),
+      );
     const tick = () => {
       if (stopped) return;
-      if (!document.hidden) {
+      if (!document.hidden && onScreen) {
         frame++;
         paint();
       }
-      timer = window.setTimeout(tick, 1000 / (slow > 3 ? FPS / 2 : FPS));
+      timer = window.setTimeout(tick, 1000 / (p.slow() ? FPS / 2 : FPS));
     };
     const ro = new ResizeObserver(() => {
       fit();
       paint();
     });
     ro.observe(wrap);
+    // nobody is watching: stop drawing until the stage comes back into view
+    const io = new IntersectionObserver(
+      ([e]) => (onScreen = e.isIntersecting),
+      { rootMargin: "200px" },
+    );
+    io.observe(wrap);
     fit();
     paint();
     if (!still) tick();
@@ -163,6 +233,10 @@ export function Stage({
       stopped = true;
       clearTimeout(timer);
       ro.disconnect();
+      io.disconnect();
+      p.stop();
+      painter.current = null;
+      el.remove();
     };
     // the loop reads the latest case through `shot`; it restarts only when motion is toggled
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -170,24 +244,12 @@ export function Stage({
 
   // reduced motion: draw once per change instead of looping
   useEffect(() => {
-    if (!still) return;
-    const el = canvas.current;
-    if (!el) return;
-    const ctx = el.getContext("2d");
-    if (!ctx || !el.width || !el.height) return;
-    const env: Env = {
-      W,
-      H,
-      scale: el.width / W,
-      cache: new Map(),
-      canvas: (w, h) => {
-        const c = document.createElement("canvas");
-        c.width = w;
-        c.height = h;
-        return { canvas: c, ctx: c.getContext("2d")! };
-      },
-    };
-    draw(ctx, env, { ...shotFor(0, performance.now()), still: true, t: 99 });
+    if (still)
+      painter.current?.paint({
+        ...shotFor(0, performance.now()),
+        still: true,
+        t: 99,
+      });
   });
 
   const [fx, fy] = focus(file.phase);
@@ -205,7 +267,7 @@ export function Stage({
     <>
       <div className={"stage" + (narrow ? " narrow" : "")} ref={box}>
         <div className="camera" style={pan}>
-          <canvas ref={canvas} aria-hidden />
+          <div className="film" ref={film} aria-hidden />
           <ul className="tags" aria-hidden>
             {tags.map((g) => (
               <li
