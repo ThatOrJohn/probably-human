@@ -1,11 +1,65 @@
 import type { Evidence } from "./clerk";
 
 const model = "@cf/meta/llama-3.1-8b-instruct-fp8-fast";
-const voices = {
-  bureaucrat:
-    "You are a deadpan bureaucrat. Invent a ridiculous filing rule for this object.",
-  investigator:
-    "You are a suspicious detective. Give this object a funny alibi or motive.",
+type Voice = "bureaucrat" | "investigator";
+
+// Give the small model a concrete comic premise for each exhibit.
+const briefs: Record<string, Record<Voice, [string, string]>> = {
+  Pigeon: {
+    bureaucrat: ["Witness paid in crumbs. Receipt also eaten.", "crumbs"],
+    investigator: ["We showed it a lineup. It identified the bread.", "lineup"],
+  },
+  "Library card": {
+    bureaucrat: [
+      "Windshield cleared. The ice is due back on Thursday.",
+      "windshield",
+    ],
+    investigator: ["We ran a background check. The frost is overdue.", "check"],
+  },
+  Mitten: {
+    bureaucrat: [
+      "Left hand approved. Please file the right separately.",
+      "left",
+    ],
+    investigator: [
+      "Its partner vanished in the wash. It refuses to talk.",
+      "wash",
+    ],
+  },
+  "Hot breath": {
+    bureaucrat: [
+      "Please exhale again. We need a copy for our records.",
+      "exhale",
+    ],
+    investigator: ["We had a clear view. Then you said hello.", "view"],
+  },
+  "Seat belt buckle": {
+    bureaucrat: [
+      "Your thumbprint is on file. We peeled it off the buckle.",
+      "thumbprint",
+    ],
+    investigator: [
+      "It left a perfect impression. Mostly on your thumb.",
+      "impression",
+    ],
+  },
+  "Ice cube": {
+    bureaucrat: [
+      "Filed under solids. Transferred to liquids during lunch.",
+      "solids",
+    ],
+    investigator: ["We sealed the exits. It went down the drain.", "exits"],
+  },
+  "Steering wheel": {
+    bureaucrat: [
+      "Oven mitts requested. Referred to the glove compartment.",
+      "mitts",
+    ],
+    investigator: [
+      "It took us in circles. We never left the parking lot.",
+      "circles",
+    ],
+  },
 };
 
 export function configured() {
@@ -22,7 +76,7 @@ export function evaluate(entry: unknown, facts: Evidence) {
     count !== facts.count ||
     verdict !== facts.verdict ||
     typeof note !== "string" ||
-    note.length < 8 ||
+    note.length < 28 ||
     note.length > 69 ||
     !/^[A-Za-z][a-zA-Z ,.'’!?-]*[a-zA-Z.!?]$/.test(note) ||
     /\b(robot|human|slips?|verdict|applicant|verified|rejected)\b/i.test(
@@ -34,11 +88,22 @@ export function evaluate(entry: unknown, facts: Evidence) {
   return /[.!?]$/.test(note) ? note : note + ".";
 }
 
-export async function cloudClerk(voice: keyof typeof voices, facts: Evidence) {
+export function draft(voice: Voice, item: string) {
+  return briefs[item]?.[voice]?.[0];
+}
+
+export async function cloudClerk(voice: Voice, facts: Evidence) {
   const account = process.env.CLOUDFLARE_ACCOUNT_ID;
   const unavailable = { source: "Fallback" as const, note: null };
-  if (!configured() || !account || !/^[a-f0-9]{32}$/i.test(account))
+  if (
+    !briefs[facts.item]?.[voice] ||
+    !configured() ||
+    !account ||
+    !/^[a-f0-9]{32}$/i.test(account)
+  )
     return unavailable;
+  const [line, keyword] = briefs[facts.item][voice];
+  const [setup, ending] = line.split(". ");
   try {
     const response = await fetch(
       `https://api.cloudflare.com/client/v4/accounts/${account}/ai/run/${model}`,
@@ -55,13 +120,19 @@ export async function cloudClerk(voice: keyof typeof voices, facts: Evidence) {
             {
               role: "system",
               content:
-                voices[voice] +
-                " Return only a JSON object. Copy item, count and verdict exactly and add a note field. The note is one kind, playful sentence about the object, under 60 characters. The item is already printed beside the note. No numbers, verdicts or people in the note.",
+                "Return only JSON. Copy item, count and verdict exactly. Rewrite note as a very short official statement from a deadpan " +
+                voice +
+                ". Use 3 to 6 words. Keep the word " +
+                keyword +
+                ". No questions.",
             },
-            { role: "user", content: JSON.stringify(facts) },
+            {
+              role: "user",
+              content: JSON.stringify({ ...facts, note: setup + "." }),
+            },
           ],
           max_tokens: 100,
-          temperature: 0.45,
+          temperature: 0.15,
         }),
       },
     );
@@ -72,6 +143,7 @@ export async function cloudClerk(voice: keyof typeof voices, facts: Evidence) {
     const data = await response.json();
     if (!data.success || !data.result?.response) return unavailable;
     const raw = data.result.response;
+
     let entry: unknown;
     try {
       entry =
@@ -83,7 +155,24 @@ export async function cloudClerk(voice: keyof typeof voices, facts: Evidence) {
     } catch {
       entry = null;
     }
-    return { source: "Cloudflare" as const, note: evaluate(entry, facts) };
+    let note = null;
+    if (
+      entry &&
+      typeof entry === "object" &&
+      "note" in entry &&
+      typeof entry.note === "string" &&
+      /^[A-Za-z][^.!?]*[.]?$/.test(entry.note) &&
+      entry.note
+        .toLowerCase()
+        .split(/[^a-z]+/)
+        .includes(keyword)
+    ) {
+      note = evaluate(
+        { ...entry, note: entry.note.replace(/[.]$/, "") + ". " + ending },
+        facts,
+      );
+    }
+    return { source: "Cloudflare" as const, note };
   } catch {
     return unavailable;
   }

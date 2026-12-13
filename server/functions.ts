@@ -1,4 +1,4 @@
-import { cloudClerk, configured } from "./cloudflare";
+import { cloudClerk, configured, draft } from "./cloudflare";
 import { inspections, inspectEvent, dossierEvent } from "./inspections";
 import { required, complete } from "./dossier";
 import { faithful, write } from "./clerk";
@@ -179,7 +179,7 @@ const verify = office.createFunction(
       if (!evidence) return;
       const model = process.env.OLLAMA_MODEL;
       const { result, variant, experimentRef } = configured()
-        ? await group.experiment("certificate-clerks-v1", {
+        ? await group.experiment("certificate-clerks-v2", {
             variants: {
               bureaucrat: () =>
                 step.run("bureaucrat", () =>
@@ -236,12 +236,16 @@ const verify = office.createFunction(
                 outcome: scored ? "Submitted" : "Unscored",
               },
             );
-            if (result.source === "Cloudflare")
-              append(
-                r,
-                note ?? "Inaccurate entry rejected. Template used.",
-                note ? { clerkNote: note } : {},
-              );
+            if (
+              "note" in result &&
+              (variant === "bureaucrat" || variant === "investigator")
+            ) {
+              const caption = note ?? draft(variant, evidence.item);
+              if (caption)
+                append(r, note ?? "Original draft retained. " + caption, {
+                  clerkNote: caption,
+                });
+            }
             if ("text" in result && result.source === "Ollama")
               append(
                 r,

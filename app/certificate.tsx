@@ -55,6 +55,8 @@ export const CertificateArt = forwardRef<SVGSVGElement, CertificateFacts>(
     const slips = Math.min(c.count, 14);
     const vy = 262;
     const by = vy + verdictLines.length * 50 + 22;
+    // Leave room above the signature even with a two-line verdict and long caption.
+    const leading = Math.min(27, (H - 205 - by) / (body.length - 1));
     return (
       <svg
         ref={ref}
@@ -261,7 +263,7 @@ export const CertificateArt = forwardRef<SVGSVGElement, CertificateFacts>(
           <text
             key={i}
             x="448"
-            y={by + i * 27}
+            y={by + i * leading}
             fontFamily={MONO}
             fontSize="19"
             fill={INK}
