@@ -1,40 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useOffice, connected } from "./use-office";
 import { Inspector } from "./inspector";
 import { useNarrator } from "./narrator";
 import { Exhibit, Robot, Seal, Weather } from "./art";
 import { Stage } from "./office/stage";
+import { CertificateArt } from "./certificate";
 import { samples, findings, type Case, type Sample } from "./case";
 
 function Certificate({ file }: { file: Case }) {
   const [omit, setOmit] = useState(false);
   const { item, gag, score, verdict, patience } = findings(file);
   const town = samples[file.townKey ?? file.sample].town;
-  const lines = [
-    "Department of Human Verification",
-    "Certificate #" + file.id,
-    verdict.toUpperCase() + " · " + score + "%",
-    ...(omit
-      ? []
-      : [
-          (file.conditions ? file.conditions.source : "Sample town") +
-            " · " +
-            town,
-        ]),
-    "Exhibit A · " + item,
-    gag,
-    patience,
-    "Signed by G. Pigeon, Authorized Human",
-    "Valid for 24 hours or until suspicious behavior resumes.",
-    connected
-      ? "Fictional score · Inngest case"
-      : "Fictional score · Simulated case",
-  ];
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="940" height="550">
-    <rect width="100%" height="100%" fill="#f6f3ea"/><rect x="16" y="16" width="908" height="518" fill="none" stroke="#16130f" stroke-width="4"/>
-    ${lines.map((line, i) => `<text x="470" y="${66 + i * 46}" text-anchor="middle" font-family="monospace" font-size="${i === 2 ? 34 : 19}" fill="${i === 2 ? "#b8392c" : "#16130f"}">${line}</text>`).join("")}</svg>`;
+  const art = useRef<SVGSVGElement>(null);
+  const place = omit
+    ? null
+    : (file.conditions ? file.conditions.source : "Sample town") + " · " + town;
   return (
     <section>
       <h2 className="verdict">
@@ -63,10 +45,34 @@ function Certificate({ file }: { file: Case }) {
       </p>
       <a
         download={`certificate-${file.id}.svg`}
-        href={"data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg)}
+        href="#certificate"
+        onClick={(e) => {
+          // serialize the drawn certificate at the moment of download
+          const node = art.current;
+          if (!node) return e.preventDefault();
+          e.currentTarget.href =
+            "data:image/svg+xml;charset=utf-8," +
+            encodeURIComponent(
+              '<?xml version="1.0" encoding="UTF-8"?>\n' + node.outerHTML,
+            );
+        }}
       >
         Download certificate
       </a>
+      <div className="certificate-art" aria-hidden>
+        <CertificateArt
+          ref={art}
+          id={file.id}
+          verdict={verdict}
+          score={score}
+          item={item}
+          gag={gag}
+          patience={patience}
+          place={place}
+          count={file.count}
+          simulated={!connected}
+        />
+      </div>
     </section>
   );
 }

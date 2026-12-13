@@ -1002,3 +1002,12 @@ main.office article.form {
       0 0 / 160px,
     var(--paper);
 }
+
+/* the downloadable certificate is drawn in the page but kept off screen until it is serialized */
+.certificate-art {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
