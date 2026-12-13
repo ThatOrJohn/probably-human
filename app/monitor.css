@@ -123,7 +123,7 @@ main.office.monitoring {
 }
 .meters button:hover,
 .meters button[aria-pressed="true"] {
-  background: #352a21;
+  background: #163248;
 }
 .meters svg,
 .segments {
@@ -216,6 +216,12 @@ main.office.monitoring {
 .step.active {
   background: #32261b;
   box-shadow: 0 0 16px #ffbe5922;
+}
+.topology > div:nth-of-type(2) .step {
+  width: 17%;
+}
+.step.side {
+  border-style: dashed;
 }
 .step:hover,
 .step[aria-pressed="true"] {
@@ -352,6 +358,9 @@ main.office.monitoring {
     width: 23%;
     font-size: 10px;
   }
+  .topology > div:nth-of-type(2) .step {
+    width: 18.5%;
+  }
   .step span:first-child {
     display: block;
     line-height: 1;
@@ -487,4 +496,45 @@ main.office.monitoring {
   .weather-call em {
     display: none;
   }
+}
+.scope-title a {
+  color: var(--cyan);
+}
+.scope-status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.sim-badge {
+  padding: 2px 8px;
+  border: 1px solid var(--amber);
+  border-radius: 4px;
+  color: var(--amber);
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  font-size: 11px;
+}
+.stream details.illustrative summary span {
+  color: var(--dim);
+}
+.stream .sim-tag {
+  margin-left: 10px;
+  padding: 0 5px;
+  border: 1px dashed var(--amber);
+  border-radius: 3px;
+  color: var(--amber);
+  font-style: normal;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+.slip-list {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.playback button:disabled {
+  color: var(--dim);
+  opacity: 0.5;
 }

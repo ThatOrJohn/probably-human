@@ -1,10 +1,19 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { samples, type Case } from "./case";
 import { StepDetails } from "./step-details";
-import { trace, snapshot, stages, desks, type Stage } from "./trace";
+import {
+  trace,
+  snapshot,
+  stages,
+  desks,
+  type Entry,
+  type Stage,
+} from "./trace";
 import "./monitor.css";
 
 const seconds = (ms: number) => (ms / 1000).toFixed(2) + "s";
+const speeds = [1, 2, 4];
+const isSlip = (e: Entry) => e.action.startsWith("Hurry slip");
 const symbols = { idle: "○", pending: "…", active: "◉", done: "✓", halt: "×" };
 const labels = {
   idle: "Idle",
@@ -27,6 +36,19 @@ export function Monitor({
   const [playing, play] = useState(false);
   const [filter, select] = useState<Stage | null>(null);
   const [query, search] = useState("");
+  const [speed, setSpeed] = useState(1);
+  const [localRuns, setLocalRuns] = useState(false);
+  const stream = useRef<HTMLDivElement>(null);
+  // The Inngest dev server only exists beside a local office.
+  useEffect(() => {
+    setLocalRuns(
+      connected && ["localhost", "127.0.0.1"].includes(location.hostname),
+    );
+  }, [connected]);
+  // Return to the newest events when the filter changes, without closing open rows.
+  useEffect(() => {
+    stream.current?.scrollTo({ top: 0 });
+  }, [filter, query]);
   // Keep the selected desk open through intake. Clear it when the case is reset.
   useEffect(() => {
     if (!file.id) {
@@ -50,20 +72,21 @@ export function Monitor({
   useEffect(() => {
     if (!playing) return;
     const timer = setInterval(
-      () => seek((old) => Math.min(end, (old ?? start) + 100)),
+      () => seek((old) => Math.min(end, (old ?? start) + 100 * speed)),
       100,
     );
     return () => clearInterval(timer);
-  }, [playing, start, end]);
+  }, [playing, start, end, speed]);
   useEffect(() => {
     if (cursor === end) play(false);
   }, [cursor, end]);
   const at = cursor ?? end;
-  const { seen, status, stopped, stamped } = snapshot(
-    trace(file, connected, end),
-    at,
-  );
-  const slips = seen.filter((e) => e.action.startsWith("Hurry slip")).length;
+  const rows = trace(file, connected, end);
+  const { seen, status, stopped, stamped } = snapshot(rows, at);
+  const next = rows.find((e) => e.at > at);
+  const slips = seen.filter(isSlip).length;
+  const reviews =
+    status("hurry") === "done" ? "1" : status("hurry") === "active" ? "…" : "0";
   const count = desks.filter((d) => status(d) === "done").length;
   const events = seen
     .filter(
@@ -81,6 +104,13 @@ export function Monitor({
           .includes(query.trim().toLowerCase()),
     )
     .reverse();
+  // Collapse back-to-back hurry slips into one row, the way the debounce collapses them into one review.
+  const groups: Entry[][] = [];
+  for (const e of events) {
+    const last = groups.at(-1);
+    if (last && isSlip(e) && isSlip(last[0])) last.push(e);
+    else groups.push([e]);
+  }
   const stamp = seen.find((e) =>
     [
       "One expedited review filed",
@@ -106,6 +136,10 @@ export function Monitor({
               : status("forecast") === "active"
                 ? "Checking weather"
                 : "Collecting reports";
+  // Announce stage changes, not every tick of the stamp countdown.
+  const announcement = message?.startsWith("Stamp in ")
+    ? "Stamp scheduled"
+    : message;
   const forecast = seen.find((e) => e.stage === "forecast");
   const weatherSummary =
     status("forecast") === "done"
@@ -137,7 +171,7 @@ export function Monitor({
     return (
       <button
         key={id}
-        className={"step " + state}
+        className={"step " + state + (id === "hurry" ? " side" : "")}
         title={stages[id][1]}
         aria-pressed={filter === id}
         onClick={() => {
@@ -145,7 +179,8 @@ export function Monitor({
           search("");
         }}
       >
-        <span aria-hidden>{symbols[state]}</span> {stages[id][0]}
+        <span aria-hidden>{symbols[state]}</span>{" "}
+        {id === "hurry" ? "Hurry" : stages[id][0]}
         <span className="sr-monitor"> {labels[state]}</span>
       </button>
     );
@@ -160,11 +195,33 @@ export function Monitor({
           <div>
             {connected ? "Inngest" : "Simulation"} ·{" "}
             {file.id ? "#" + file.id.slice(0, 8) : "No case"}
+            {localRuns && (
+              <>
+                {" · "}
+                <a
+                  href="http://127.0.0.1:8288/runs"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Local Inngest runs ↗
+                </a>
+              </>
+            )}
           </div>
         </div>
-        <strong className={stopped ? "halt" : ""}>
-          ● {cursor !== null && cursor < end ? "Replay" : file.phase}
-        </strong>
+        <div className="scope-status">
+          {!connected && (
+            <span
+              className="sim-badge"
+              title="No Inngest runs. Inspection and batch rows are illustrative."
+            >
+              Simulated
+            </span>
+          )}
+          <strong className={stopped ? "halt" : ""}>
+            ● {cursor !== null && cursor < end ? "Replay" : file.phase}
+          </strong>
+        </div>
       </div>
       <div className="meters">
         <div>
@@ -198,7 +255,7 @@ export function Monitor({
         >
           Slips → reviews
           <b>
-            {slips} → {Number(status("hurry") === "done")}
+            {slips} → {reviews}
           </b>
         </button>
         <div>
@@ -209,6 +266,9 @@ export function Monitor({
         <div className="scope-bar">
           <b>Workflow</b>
           <span>{message}</span>
+          <span className="sr-monitor" aria-live="polite">
+            {announcement}
+          </span>
         </div>
         <div className="map-pad">
           <div className="topology">
@@ -217,11 +277,23 @@ export function Monitor({
               <path className={status("exhibit")} d="M500 22H833" />
               <path className={status("clerk")} d="M167 158H500" />
               <path className={status("stamp")} d="M500 158H833" />
+              <path
+                className={
+                  status("hurry") === "done" &&
+                  status("batch") === "idle" &&
+                  !stopped
+                    ? "pending"
+                    : status("hurry") === "done"
+                      ? status("batch")
+                      : status("hurry")
+                }
+                d="M900 90V124H167V158"
+              />
               {desks.map((d, i) => (
                 <g key={d}>
                   <path
                     className={status(d)}
-                    d={`M833 22V56H${125 + i * 250}V90`}
+                    d={`M833 22V56H${100 + i * 200}V90`}
                   />
                   <path
                     className={
@@ -231,7 +303,7 @@ export function Monitor({
                         ? "pending"
                         : status("batch")
                     }
-                    d={`M${125 + i * 250} 90V124H167V158`}
+                    d={`M${100 + i * 200} 90V124H167V158`}
                   />
                 </g>
               ))}
@@ -241,7 +313,10 @@ export function Monitor({
               {node("forecast")}
               {node("exhibit")}
             </div>
-            <div>{desks.map(node)}</div>
+            <div>
+              {desks.map(node)}
+              {node("hurry")}
+            </div>
             <div>
               {node("batch")}
               {node("clerk")}
@@ -280,6 +355,7 @@ export function Monitor({
               <span className="active">◉ Active</span>
               <span className="pending">… Pending</span>
               <span>○ Idle</span>
+              <span className="halt">× Stopped</span>
             </>
           )}
         </div>
@@ -315,6 +391,24 @@ export function Monitor({
             }}
           />
           <button
+            title="Replay speed"
+            aria-label={"Replay speed " + speed + "×"}
+            onClick={() =>
+              setSpeed(speeds[(speeds.indexOf(speed) + 1) % speeds.length])
+            }
+          >
+            {speed}×
+          </button>
+          <button
+            disabled={!next}
+            onClick={() => {
+              play(false);
+              if (next) seek(next.at);
+            }}
+          >
+            Next ⇥
+          </button>
+          <button
             onClick={() => {
               play(false);
               seek(null);
@@ -335,7 +429,7 @@ export function Monitor({
             onChange={(e) => search(e.target.value)}
           />
         </div>
-        <div className="stream" key={filter + query}>
+        <div className="stream" ref={stream}>
           {!events.length && (
             <div className="empty">
               {filter || query
@@ -343,37 +437,83 @@ export function Monitor({
                 : "Check the box or declare a robot to start a trace."}
             </div>
           )}
-          {events.map((e) => (
-            <details key={e.at + e.action + (e.primitive ?? "")}>
-              <summary>
-                <time>+{seconds(e.at - start)}</time>
-                <b>{stages[e.stage][0]}</b>
-                <span>
-                  {e.action}
-                  {e.primitive && <small>{e.primitive}</small>}
-                </span>
-              </summary>
-              <div>
-                {new Date(e.at).toISOString()} · {e.primitive ?? "Case record"}
-                {e.attempt && " · Attempt " + e.attempt}
-                {e.outcome && " · " + e.outcome}
-                {e.durationMs != null && " · Work " + e.durationMs + "ms"}
-                {e.dispatchAt != null &&
-                  " · Dispatch to start " + (e.at - e.dispatchAt) + "ms"}
-                {!filter && (
-                  <button
-                    className="inspect-event"
-                    onClick={() => {
-                      select(e.stage);
-                      search("");
-                    }}
-                  >
-                    Inspect {stages[e.stage][0]} ↑
-                  </button>
-                )}
-              </div>
-            </details>
-          ))}
+          {groups.map((group) => {
+            const e = group[0];
+            if (group.length > 1) {
+              const first = group.at(-1)!;
+              return (
+                <details key={"slips" + first.at}>
+                  <summary>
+                    <time>+{seconds(e.at - start)}</time>
+                    <b>{stages.hurry[0]}</b>
+                    <span>
+                      {first.action}–#{e.action.split("#")[1]}
+                      <small>×{group.length} · Debounce</small>
+                    </span>
+                  </summary>
+                  <div>
+                    {group.length} slips in {seconds(e.at - first.at)}. The
+                    Inngest debounce waits for 2s of quiet, at most 6s, then
+                    files one priority review.
+                    <ul className="slip-list">
+                      {[...group].reverse().map((slip) => (
+                        <li key={slip.at}>
+                          +{seconds(slip.at - start)} · {slip.action}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </details>
+              );
+            }
+            return (
+              <details
+                key={e.at + e.action + (e.primitive ?? "")}
+                className={e.illustrative ? "illustrative" : undefined}
+              >
+                <summary>
+                  <time>+{seconds(e.at - start)}</time>
+                  <b>{stages[e.stage][0]}</b>
+                  <span>
+                    {e.action}
+                    {e.primitive && <small>{e.primitive}</small>}
+                    {e.illustrative && (
+                      <em className="sim-tag">Illustrative</em>
+                    )}
+                  </span>
+                </summary>
+                <div>
+                  {new Date(e.at).toISOString()} ·{" "}
+                  {e.primitive ?? "Case record"}
+                  {e.illustrative
+                    ? " · Illustrative: drawn by the simulation, not recorded by a run"
+                    : [
+                        e.attempt && " · Attempt " + e.attempt,
+                        e.outcome && " · " + e.outcome,
+                        e.durationMs != null &&
+                          " · Work " + e.durationMs + "ms",
+                        e.dispatchAt != null &&
+                          " · Dispatch to start " +
+                            (e.at - e.dispatchAt) +
+                            "ms",
+                      ]
+                        .filter(Boolean)
+                        .join("")}
+                  {!filter && (
+                    <button
+                      className="inspect-event"
+                      onClick={() => {
+                        select(e.stage);
+                        search("");
+                      }}
+                    >
+                      Inspect {stages[e.stage][0]} ↑
+                    </button>
+                  )}
+                </div>
+              </details>
+            );
+          })}
         </div>
       </div>
     </div>

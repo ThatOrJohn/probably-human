@@ -21,7 +21,8 @@ export const stages = {
   hurry: ["Hurry slips", "Debounce repeated slips into one priority review."],
 } as const;
 export type Stage = keyof typeof stages;
-export type Entry = RecordEntry & { stage: Stage };
+// Illustrative rows are drawn by the simulation to show the workflow's shape. No run recorded them.
+export type Entry = RecordEntry & { stage: Stage; illustrative?: boolean };
 
 function classify({ primitive: p, action: a }: RecordEntry): Stage {
   for (const desk of desks) if (p === "Inspection · " + desk) return desk;
@@ -75,6 +76,7 @@ export function trace(file: Case, connected: boolean, until: number) {
         at: review.at,
         primitive: "Template",
         action: "Prepared certificate finding",
+        illustrative: true,
       });
     desks.forEach((desk, i) =>
       rows.push({
@@ -89,6 +91,7 @@ export function trace(file: Case, connected: boolean, until: number) {
         ][i],
         dispatchAt: exhibit.at,
         durationMs: 350,
+        illustrative: true,
       }),
     );
     rows.push({
@@ -97,6 +100,7 @@ export function trace(file: Case, connected: boolean, until: number) {
       primitive: "Batch",
       action: "Filed 4 reports · 4/4",
       outcome: "Complete",
+      illustrative: true,
     });
   }
   // Workers post inspection starts retrospectively when their batch is filed.
@@ -109,6 +113,7 @@ export function trace(file: Case, connected: boolean, until: number) {
       at: Math.min(...dispatch),
       primitive: "Fan-out",
       action: "Dispatched four inspections",
+      illustrative: !connected || undefined,
     });
   const cancel = file.log.find((r) => r.action === "Application shredded");
   return rows
