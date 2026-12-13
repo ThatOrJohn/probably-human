@@ -61,3 +61,37 @@ test("replay respects the stamp delay and the single expedited review", () => {
   assert.equal(before.status("stamp"), "active");
   assert.equal(snapshot(rows, pending.deadline).stamped, true);
 });
+test("simulated spans are marked illustrative and recorded entries are not", () => {
+  const simulated = trace(review, false, 99999);
+  const drawn = simulated.filter((r) => r.illustrative).map((r) => r.stage);
+  assert.deepEqual([...new Set(drawn)].sort(), [
+    "answer",
+    "batch",
+    "exhibit",
+    "paperwork",
+    "patience",
+    "weather",
+  ]);
+  assert.ok(
+    simulated
+      .filter((r) => !r.illustrative)
+      .every(
+        (r) =>
+          review.log.includes(r) ||
+          review.log.some((l) => l.at === r.at && l.action === r.action),
+      ),
+  );
+  const recorded = {
+    ...review,
+    log: [
+      ...review.log,
+      {
+        at: 4200,
+        primitive: "Inspection · answer",
+        action: "Identified",
+        dispatchAt: 4100,
+      },
+    ],
+  };
+  assert.ok(trace(recorded, true, 99999).every((r) => !r.illustrative));
+});

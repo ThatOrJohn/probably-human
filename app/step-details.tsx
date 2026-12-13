@@ -187,11 +187,13 @@ export function StepDetails({ stage, file, connected, seen, at }: Props) {
               ? slips + " slips so far"
               : "Case ID + exhibit",
       );
-      if (event?.dispatchAt != null)
+      if (event?.dispatchAt != null && !event.illustrative)
         add("Dispatch to start", event.at - event.dispatchAt + " ms");
       add("Report", last);
   }
-  if (event?.attempt != null || (complete && event.durationMs != null))
+  if (event?.illustrative)
+    add("Source", "Illustrative · Simulation, not a recorded run");
+  else if (event?.attempt != null || (complete && event.durationMs != null))
     add(
       "Execution",
       [
