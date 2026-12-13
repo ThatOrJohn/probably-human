@@ -2,12 +2,28 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useOffice, connected } from "./use-office";
+import { RobotSupport, Testimony } from "./testimony";
 import { Inspector } from "./inspector";
 import { useNarrator } from "./narrator";
 import { Exhibit, Robot, Seal, Weather } from "./art";
 import { Stage } from "./office/stage";
 import { CertificateArt } from "./certificate";
 import { samples, findings, type Case, type Sample } from "./case";
+
+const objections = {
+  Cloud: [
+    "That’s a cloud. No bones. Try again.",
+    "It does look a bit like a pigeon.",
+    "We asked it to come down. It’s raining now.",
+    "Please stop. The ceiling tiles are getting soft.",
+  ],
+  Envelope: [
+    "That’s an envelope. It only flies first class.",
+    "Fine. We’ll open it.",
+    "It’s a letter from the pigeon.",
+    "“Stop opening my mail.”",
+  ],
+};
 
 const weatherOffice = "Pueblo, CO";
 
@@ -69,10 +85,13 @@ export default function Home() {
   const [now, setNow] = useState(0);
   const [editing, edit] = useState(false);
   const [notice, tell] = useState("");
+  const mistakes = useRef({ Cloud: 0, Envelope: 0 });
   const { phase, id, count, sample, deadline, moved, answer } = file;
   const weather = samples[sample];
   const start = (type: "robot" | "start") => {
     edit(false);
+    tell("");
+    mistakes.current = { Cloud: 0, Envelope: 0 };
     dispatch({
       type,
       id: crypto.randomUUID().slice(0, 8).toUpperCase(),
@@ -231,10 +250,7 @@ export default function Home() {
                     </small>
                     <strong>NO REFUNDS</strong>
                   </div>
-                  <p>
-                    Thank you for your honesty. Please take a number and wait
-                    for your firmware to be called.
-                  </p>
+                  <RobotSupport />
                 </>
               )}
               {phase === "withdrawn" && (
@@ -276,8 +292,7 @@ export default function Home() {
               )}
               {reviewing && (
                 <>
-                  <small>Exhibit A · {item}</small>
-                  <p>{findings(file).gag}</p>
+                  <Testimony item={item} />
                   {connected && (
                     <small>
                       {file.reportCount ?? 0} of 4 reports filed
@@ -308,11 +323,9 @@ export default function Home() {
                       key={i}
                       onClick={(e) => {
                         if (sample === "mild" && i !== pigeon) {
-                          tell(
-                            name === "Cloud"
-                              ? "That’s a cloud. No bones. Try again."
-                              : "That’s an envelope. It only flies first class.",
-                          );
+                          const object = name === "Cloud" ? "Cloud" : "Envelope";
+                          const lines = objections[object];
+                          tell(lines[mistakes.current[object]++ % lines.length]);
                           return;
                         }
                         tell("");

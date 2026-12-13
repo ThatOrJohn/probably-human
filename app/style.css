@@ -1011,3 +1011,54 @@ main.office article.form {
   overflow: hidden;
   clip-path: inset(50%);
 }
+
+.testimony {
+  border-block: 1px dashed var(--green);
+  padding: 10px 0 14px;
+  margin-bottom: 14px;
+}
+.deposition {
+  display: grid;
+  grid-template-columns: 23% 1fr;
+  align-items: center;
+  gap: 14px;
+  min-height: 116px;
+  text-align: left;
+  animation: speak 0.2s ease-out;
+}
+.deposition small {
+  margin-bottom: 5px;
+}
+.deposition svg {
+  width: 100%;
+  transform: rotate(-6deg);
+}
+.follow-up,
+.filed {
+  display: inline-block;
+  padding: 8px 14px;
+  border: 2px solid;
+  font: 600 15px/1.4 "IBM Plex Sans", sans-serif;
+}
+.follow-up {
+  background: #fffaf0;
+  border-radius: 5px;
+  box-shadow: 2px 3px var(--ink);
+}
+.follow-up:hover {
+  background: var(--light);
+}
+.follow-up:active {
+  transform: translate(2px, 3px);
+  box-shadow: none;
+}
+.filed {
+  color: var(--red);
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  transform: rotate(-4deg);
+  animation: hit 0.22s ease-out;
+}
+.support {
+  margin: 28px 0 20px;
+}

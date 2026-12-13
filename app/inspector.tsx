@@ -10,6 +10,13 @@ const asides = [
   "Coo.",
 ];
 
+const legalAdvice = [
+  "My client is a perfectly ordinary envelope.",
+  "The feathers are packing material.",
+  "I object to the term ‘bird lawyer.’",
+  "I also do divorces.",
+];
+
 function remark(
   { phase, count, moved, sample, answer }: Case,
   seconds: number,
@@ -63,8 +70,12 @@ function remark(
 // Gary from HR is drawn into the office; this is what he says, as a speech balloon over the art.
 export function Inspector({ file, seconds }: { file: Case; seconds: number }) {
   const [clicks, setClicks] = useState(0);
+  const defending =
+    file.sample === "mild" &&
+    (file.phase === "review" || file.phase === "countdown" || file.phase === "verified");
+  const replies = defending ? legalAdvice : asides;
   const line = clicks
-    ? asides[(clicks - 1) % asides.length]
+    ? replies[(clicks - 1) % replies.length]
     : remark(file, seconds);
   return (
     <button

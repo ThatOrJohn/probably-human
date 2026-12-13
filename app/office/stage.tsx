@@ -136,7 +136,7 @@ export function Stage({
     };
     const paint = () => {
       const ctx = el.getContext("2d");
-      if (!ctx) return;
+      if (!ctx || !el.width || !el.height) return;
       const t0 = performance.now();
       draw(ctx, env, shotFor(frame, t0));
       // a slow device drops to six drawings a second rather than stutter
@@ -173,7 +173,7 @@ export function Stage({
     const el = canvas.current;
     if (!el) return;
     const ctx = el.getContext("2d");
-    if (!ctx || !el.width) return;
+    if (!ctx || !el.width || !el.height) return;
     const env: Env = {
       W,
       H,
