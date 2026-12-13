@@ -819,7 +819,7 @@ main.office article.form {
   border: 0.14cqw solid #16130f;
   border-radius: 0.5cqw;
   font:
-    600 0.95cqw / 1.1 "Barlow Condensed",
+    600 1.05cqw / 1.1 "Barlow Condensed",
     sans-serif;
   text-align: center;
   white-space: nowrap;
@@ -830,7 +830,7 @@ main.office article.form {
 }
 .tag b {
   display: block;
-  font-size: 1.05cqw;
+  font-size: 1.15cqw;
   letter-spacing: 0.08cqw;
   text-transform: uppercase;
 }
@@ -845,15 +845,26 @@ main.office article.form {
     monospace;
   opacity: 0.85;
 }
+/* working: cream card, thick red frame, red name. Dark text on light stays readable. */
 .tag.working {
   z-index: 1;
-  background: #b8392c;
-  color: #fffaf0;
-  box-shadow: 0 0 1.4cqw #f5e6b8aa;
+  background: #fffaf0;
+  color: #16130f;
+  border: 0.26cqw solid #b8392c;
+  box-shadow:
+    0 0 0 0.12cqw #16130f,
+    0 0 1.6cqw #f5e6b8cc;
   animation: on-the-clock 0.6s ease-in-out infinite alternate;
 }
+.tag.working b {
+  color: #b8392c;
+}
+.tag.working i {
+  color: #6b2018;
+  opacity: 1;
+}
 .tag.done {
-  background: #f6f3ea;
+  background: #d9d2c3;
   color: #16130f;
 }
 .tag.done b {
