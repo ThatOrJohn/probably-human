@@ -1,2 +1,9 @@
+import "@inngest/otel/node";
 import { Inngest } from "inngest";
-export const office = new Inngest({ id: "probably-human" });
+import { extendedTracesMiddleware } from "inngest/experimental";
+
+export const office = new Inngest({
+  id: "probably-human",
+  aiMetadata: true,
+  middleware: [extendedTracesMiddleware()],
+});

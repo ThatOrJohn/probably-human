@@ -1,3 +1,4 @@
+import { SpanKind, SpanStatusCode, trace } from "@opentelemetry/api";
 import type { Evidence } from "./clerk";
 
 const model = "@cf/meta/llama-3.1-8b-instruct-fp8-fast";
@@ -92,6 +93,46 @@ export function draft(voice: Voice, item: string) {
   return briefs[item]?.[voice]?.[0];
 }
 
+// Workers AI uses plain HTTP, so describe the model call on its own span.
+async function runModel(url: string, options: RequestInit) {
+  return trace.getTracer("probably-human").startActiveSpan(
+    `chat ${model}`,
+    {
+      kind: SpanKind.CLIENT,
+      attributes: {
+        "gen_ai.operation.name": "chat",
+        "gen_ai.provider.name": "cloudflare",
+        "gen_ai.request.model": model,
+      },
+    },
+    async (span) => {
+      try {
+        const response = await fetch(url, options);
+        if (!response.ok) {
+          console.warn("Workers AI HTTP status", response.status);
+          throw new Error(`Workers AI HTTP ${response.status}`);
+        }
+        const data = await response.json();
+        if (!data.success || !data.result?.response) {
+          throw new Error("Missing Workers AI response");
+        }
+        const usage = data.result.usage;
+        span.setAttributes({
+          "gen_ai.usage.input_tokens": usage?.prompt_tokens,
+          "gen_ai.usage.output_tokens": usage?.completion_tokens,
+          "gen_ai.usage.total_tokens": usage?.total_tokens,
+        });
+        return data.result.response;
+      } catch (error) {
+        span.setStatus({ code: SpanStatusCode.ERROR });
+        throw error;
+      } finally {
+        span.end();
+      }
+    },
+  );
+}
+
 export async function cloudClerk(voice: Voice, facts: Evidence) {
   const account = process.env.CLOUDFLARE_ACCOUNT_ID;
   const unavailable = { source: "Fallback" as const, note: null };
@@ -105,7 +146,7 @@ export async function cloudClerk(voice: Voice, facts: Evidence) {
   const [line, keyword] = briefs[facts.item][voice];
   const [setup, ending] = line.split(". ");
   try {
-    const response = await fetch(
+    const raw = await runModel(
       `https://api.cloudflare.com/client/v4/accounts/${account}/ai/run/${model}`,
       {
         method: "POST",
@@ -136,13 +177,6 @@ export async function cloudClerk(voice: Voice, facts: Evidence) {
         }),
       },
     );
-    if (!response.ok) {
-      console.warn("Workers AI HTTP status", response.status);
-      return unavailable;
-    }
-    const data = await response.json();
-    if (!data.success || !data.result?.response) return unavailable;
-    const raw = data.result.response;
 
     let entry: unknown;
     try {

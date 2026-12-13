@@ -14,6 +14,8 @@
     "@fontsource/barlow-condensed": "^5.3.1",
     "@fontsource/ibm-plex-mono": "^5.3.0",
     "@fontsource/ibm-plex-sans": "^5.3.0",
+    "@inngest/otel": "^0.2.2",
+    "@opentelemetry/api": "1.9.1",
     "inngest": "^4.27.0",
     "next": "^16.5.1",
     "postgres": "^4.3.0",
@@ -27,5 +29,11 @@
     "inngest-cli": "^1.53.0",
     "typescript": "^5.9.3"
   },
-  "type": "module"
+  "type": "module",
+  "overrides": {
+    "inngest": {
+      "@opentelemetry/auto-instrumentations-node": "0.75.0"
+    },
+    "@opentelemetry/api": "$@opentelemetry/api"
+  }
 }
