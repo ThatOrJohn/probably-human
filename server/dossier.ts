@@ -7,6 +7,8 @@ export type Report = {
   desk: Desk;
   finding: string;
   started: number;
+  durationMs?: number;
+  dispatchAt?: number;
   attempt: number;
 };
 export type Dossier = Partial<Record<Desk, Report>>;

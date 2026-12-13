@@ -64,6 +64,8 @@ export type RecordEntry = {
   primitive?: string;
   attempt?: number;
   outcome?: string;
+  durationMs?: number;
+  dispatchAt?: number;
 };
 export type Case = {
   phase: Phase;
@@ -73,6 +75,8 @@ export type Case = {
   useSample?: boolean;
   conditions?: {
     source: "Open-Meteo" | "Unavailable";
+    httpStatus?: number;
+    failure?: string;
     temp?: number;
     wind?: number;
     precipitation?: number;

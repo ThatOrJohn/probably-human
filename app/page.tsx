@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useOffice, connected } from "./use-office";
 import { RobotSupport, Testimony } from "./testimony";
+import { Monitor } from "./monitor";
 import { Inspector } from "./inspector";
 import { useNarrator } from "./narrator";
 import { Exhibit, Robot, Seal, Weather } from "./art";
@@ -83,6 +84,7 @@ export default function Home() {
   const { file, dispatch, error } = useOffice();
   useNarrator(file, connected);
   const [now, setNow] = useState(0);
+  const [monitor, setMonitor] = useState(false);
   const [editing, edit] = useState(false);
   const [objection, objectTo] = useState<{
     tile: number;
@@ -121,15 +123,43 @@ export default function Home() {
   const pigeon = moved ? 5 : 1;
   const item = weather.choices[answer]?.[0];
   return (
-    <main className="office">
+    <main className={monitor ? "office monitoring" : "office"}>
       <div className="theatre">
-        <div className="marquee"><span>Probably Human</span></div>
-        <Stage file={file} connected={connected} now={now} />
-        <Inspector
-          key={phase + "-" + count + moved + sample}
-          file={file}
-          seconds={seconds}
-        />
+        <div className="view-switch">
+          <button aria-pressed={!monitor} onClick={() => setMonitor(false)}>
+            Department
+          </button>
+          <button aria-pressed={monitor} onClick={() => setMonitor(true)}>
+            <svg width="18" height="14" viewBox="0 0 18 14" aria-hidden="true">
+              <path
+                d="M0 8h4l3-6 4 10 3-6h4"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                fill="none"
+              />
+            </svg>
+            Under the Hood
+          </button>
+        </div>
+        {monitor ? (
+          <Monitor
+            file={file}
+            connected={connected}
+            finished={finished}
+          />
+        ) : (
+          <>
+            <div className="marquee">
+              <span>Probably Human</span>
+            </div>
+            <Stage file={file} connected={connected} now={now} />
+            <Inspector
+              key={phase + "-" + count + moved + sample}
+              file={file}
+              seconds={seconds}
+            />
+          </>
+        )}
       </div>
       <div className="panel">
         <article className="form">
@@ -137,8 +167,7 @@ export default function Home() {
             <div>
               <small>Form DHV–01</small>
               <h1>
-                Department of{" "}
-                <br />
+                Department of <br />
                 Human Verification
               </h1>
             </div>
@@ -328,9 +357,11 @@ export default function Home() {
                       key={i}
                       onClick={(e) => {
                         if (sample === "mild" && i !== pigeon) {
-                          const object = name === "Cloud" ? "Cloud" : "Envelope";
+                          const object =
+                            name === "Cloud" ? "Cloud" : "Envelope";
                           const lines = objections[object];
-                          const step = mistakes.current[object]++ % lines.length;
+                          const step =
+                            mistakes.current[object]++ % lines.length;
                           objectTo({ tile: i, step, line: lines[step] });
                           return;
                         }
@@ -348,7 +379,9 @@ export default function Home() {
                     >
                       <Exhibit
                         name={name}
-                        reaction={objection?.tile === i ? objection.step + 1 : 0}
+                        reaction={
+                          objection?.tile === i ? objection.step + 1 : 0
+                        }
                         disguised={moved && name === "Pigeon"}
                       />
                       {name}

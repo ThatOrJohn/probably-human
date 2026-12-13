@@ -6,7 +6,7 @@ import { findings } from "../app/case";
 import { experiment, NonRetriableError, RetryAfterError } from "inngest";
 import { office } from "./client";
 import { append, change, purge } from "./store";
-import { observe } from "./weather";
+import { observe, WeatherError } from "./weather";
 
 const failOnce =
   process.env.OFFICE_FAIL_ONCE === "1" && process.env.INNGEST_DEV === "1";
@@ -22,9 +22,11 @@ const weather = office.createFunction(
     return step.run("observe", async () => {
       const timing = { started: Date.now(), attempt: attempt + 1 };
       try {
+        const conditions = await observe();
         return {
           ...timing,
-          conditions: await observe(),
+          conditions,
+          durationMs: Date.now() - timing.started,
         };
       } catch (error) {
         // Retry once, soon: the default backoff (about 30 s) outlasts the
@@ -33,7 +35,21 @@ const weather = office.createFunction(
           throw new RetryAfterError("Weather office unreachable", 2000, {
             cause: error,
           });
-        return { ...timing, conditions: { source: "Unavailable" as const } };
+        return {
+          ...timing,
+          durationMs: Date.now() - timing.started,
+          conditions: {
+            source: "Unavailable" as const,
+            ...(error instanceof WeatherError
+              ? { httpStatus: error.status, failure: error.message }
+              : {
+                  failure:
+                    error instanceof Error && error.name === "TimeoutError"
+                      ? "Request timed out"
+                      : "Network failure",
+                }),
+          },
+        };
       }
     });
   },
@@ -74,12 +90,21 @@ const verify = office.createFunction(
             timeout: "20s",
           })
           .catch(() => ({
-            conditions: { source: "Unavailable" as const },
+            conditions: {
+              source: "Unavailable" as const,
+              failure: "Weather function did not return a reading",
+            },
             started: undefined,
+            durationMs: undefined,
             attempt: undefined,
           }))
       : undefined;
-    const { started, attempt: weatherAttempt, conditions } = reading ?? {};
+    const {
+      started,
+      attempt: weatherAttempt,
+      conditions,
+      durationMs,
+    } = reading ?? {};
     await step.sleep("confiscate", "3s");
     await step.run("issue-question", async () => {
       await change(id, null, (row) => {
@@ -105,6 +130,7 @@ const verify = office.createFunction(
             ? {
                 primitive: "Invoke · Throttle",
                 at: started,
+                durationMs,
                 attempt: weatherAttempt,
                 outcome:
                   conditions?.source === "Unavailable" ? "Fallback" : "Done",

@@ -130,7 +130,15 @@ const inspect = office.createFunction(
             finding = "Application and exhibit match";
             break;
         }
-        return { caseId, desk, started, attempt: attempt + 1, finding };
+        return {
+          caseId,
+          desk,
+          started,
+          attempt: attempt + 1,
+          finding,
+          durationMs: Date.now() - started,
+          dispatchAt: event.ts,
+        };
       },
     );
     if (report)
@@ -173,6 +181,8 @@ const writer = office.createFunction(
               primitive: "Inspection · " + report.desk,
               attempt: report.attempt,
               at: report.started,
+              durationMs: report.durationMs,
+              dispatchAt: report.dispatchAt,
             },
           );
         }

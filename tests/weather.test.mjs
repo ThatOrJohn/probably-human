@@ -21,6 +21,7 @@ test("the weather desk requests current conditions for Pueblo", async (t) => {
   const reading = await observe();
   assert.equal(reading.source, "Open-Meteo");
   assert.equal(reading.temp, 31);
+  assert.equal(reading.httpStatus, 200);
 });
 
 test("incomplete readings trigger the weather desk's retry path", async (t) => {
@@ -28,4 +29,23 @@ test("incomplete readings trigger the weather desk's retry path", async (t) => {
     Response.json({ current: { temperature_2m: null } }),
   );
   await assert.rejects(observe(), /Incomplete weather/);
+});
+
+test("the weather desk preserves HTTP status without copying provider errors", async (t) => {
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async () => new Response("private provider text", { status: 503 }),
+  );
+  await assert.rejects(observe(), {
+    status: 503,
+    message: "Weather office unavailable",
+  });
+});
+test("invalid JSON preserves the response status for fallback diagnostics", async (t) => {
+  t.mock.method(globalThis, "fetch", async () => new Response("bad data"));
+  await assert.rejects(observe(), {
+    status: 200,
+    message: "Incomplete weather",
+  });
 });

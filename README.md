@@ -19,6 +19,12 @@ Built for the [Inngest × CodeTV build-a-thon](https://www.inngest.com/12-days-o
 
 For a shorter investigation, start with **Actually, I am a robot.**
 
+## Under the Hood
+
+Switch from **Department** to **Under the Hood** at any point. Mission Control follows the same case. Select a workflow node or the slips counter to filter the stream, then expand an event for its timestamp and available timing, attempt and outcome details. After a case closes, use **Replay** or drag the slider to inspect the timeline without running the workflow again.
+
+Select **Weather** to inspect the Open-Meteo request settings and see how the reading selected the challenge. Connected cases show the recorded status, final attempt duration and conditions when available. A sample skips the request. Inspection starts appear when the batch writer files the reports. The map infers progress between records, and dispatch-to-start includes delivery time. In **Simulation**, illustrative inspections, batching and clerk activity are added to the dashboard only.
+
 ## How it works
 
 The [Next.js app](app/page.tsx) turns a case into a cartoon. The [canvas scene](app/office/scene.ts) lights up the desks handling your paperwork. The labels identify the Inngest primitive at work, and the [console narrator](app/narrator.ts) comments on each record.
