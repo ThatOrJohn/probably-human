@@ -1,8 +1,11 @@
 :root {
-  --paper: #fcf5df;
-  --ink: #192d2c;
-  --green: #17604f;
-  --red: #bc3826;
+  /* the office's inks: one cream, one black, greys between, one red */
+  --paper: #f6f3ea;
+  --ink: #16130f;
+  --green: #56524b; /* the office's deep grey: secondary labels */
+  --red: #b8392c;
+  --light: #e2ddd1;
+  --wall: #cbc5b8;
 }
 
 * {
@@ -15,7 +18,7 @@ body {
   font:
     600 17px/1.4 "IBM Plex Sans",
     sans-serif;
-  background: #56877c;
+  background: #0b0907;
 }
 
 main {
@@ -48,9 +51,9 @@ article {
   width: min(530px, 100%);
   background: var(--paper);
   padding: 40px 40px 22px;
-  box-shadow:
-    0 1px 4px #24241966,
-    0 17px 30px #26352435;
+  border: 3px solid var(--ink);
+  border-radius: 10px;
+  box-shadow: 6px 7px 0 var(--ink);
 }
 
 main {
@@ -64,15 +67,14 @@ article:after {
   inset: 0;
   transform: rotate(-3.2deg) translate(-4px, 4px);
   z-index: -2;
-  background: #e4d7b8;
-  box-shadow:
-    1px 3px 5px #18231a47,
-    5px 21px 38px #22362740;
+  background: var(--wall);
+  border: 3px solid var(--ink);
+  border-radius: 10px;
 }
 
 article:after {
   transform: rotate(2deg) translate(3px, 5px);
-  background: #f6ebcf;
+  background: var(--light);
   z-index: -1;
 }
 
@@ -163,17 +165,17 @@ button:disabled {
 button:focus-visible,
 a:focus-visible,
 summary:focus-visible {
-  outline: 3px solid #2062a9;
+  outline: 3px solid var(--red);
   outline-offset: 3px;
 }
 
 .check,
 .choices button,
 .option {
-  border: 2px solid;
-  background: #fffaeb;
-  box-shadow: 0 3px var(--ink);
-  border-radius: 4px;
+  border: 3px solid;
+  background: #fffaf0;
+  box-shadow: 3px 4px 0 var(--ink);
+  border-radius: 8px;
 }
 
 .check {
@@ -196,20 +198,21 @@ summary:focus-visible {
   border: 3px solid;
   display: grid;
   place-items: center;
-  background: #fffdf3;
+  background: #fffaf0;
+  border-radius: 6px;
   flex-shrink: 0;
 }
 
 .box b {
   font: bold 54px/0.55 sans-serif;
-  color: var(--green);
+  color: var(--red);
 }
 
 .link,
 a {
   text-decoration: underline;
   text-underline-offset: 3px;
-  color: #264e42;
+  color: var(--ink);
   padding: 10px 0;
 }
 
@@ -226,7 +229,7 @@ summary:hover {
 .weather {
   text-align: left;
   gap: 15px;
-  border-top: 1px solid #8c9080;
+  border-top: 2px solid var(--ink);
   padding-top: 20px;
 }
 
@@ -237,7 +240,7 @@ summary:hover {
 
 footer {
   padding-top: 18px;
-  border-top: 2px dashed #92927f;
+  border-top: 2px dashed var(--ink);
   justify-content: space-between;
   gap: 14px;
 }
@@ -293,7 +296,7 @@ footer small {
 .check:enabled:hover,
 .choices button:hover,
 .option:hover {
-  background: #e8efdd;
+  background: var(--light);
 }
 
 .actions {
@@ -304,21 +307,26 @@ footer small {
 }
 
 .primary {
-  background: var(--green);
-  color: white;
-  padding: 11px 22px;
-  box-shadow: 0 3px var(--ink);
-  border-radius: 3px;
+  background: var(--red);
+  color: #fffaf0;
+  padding: 10px 24px;
+  border: 3px solid var(--ink);
+  box-shadow: 3px 4px 0 var(--ink);
+  border-radius: 999px;
+  font-family: "Barlow Condensed", sans-serif;
+  font-size: 20px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
 }
 
 .primary:hover {
-  background: #1f483c;
+  background: #9c2e22;
 }
 
 .primary:active,
 .check:enabled:active,
 .choices button:active {
-  transform: translateY(3px);
+  transform: translate(3px, 4px);
   box-shadow: none;
 }
 
@@ -361,7 +369,9 @@ section {
 .verdict {
   color: var(--red);
   padding: 9px;
-  border: 4px double;
+  border: 5px double;
+  border-radius: 8px;
+  background: #fffaf0;
   transform: rotate(-3deg);
   animation: hit 0.4s;
 }
@@ -492,7 +502,7 @@ section {
   grid-template-columns: auto 1fr;
   gap: 12px;
   padding: 10px 0;
-  border-top: 1px dashed #92927f;
+  border-top: 1.5px dashed var(--ink);
 }
 
 .ledger time {
@@ -515,12 +525,12 @@ header small {
 }
 
 .check {
-  box-shadow: 0 5px var(--ink);
+  box-shadow: 5px 6px 0 var(--ink);
   border-width: 3px;
 }
 
 .check:enabled:hover {
-  background: #fff1b9;
+  background: var(--light);
 }
 
 .check:enabled:hover .robot {
@@ -531,7 +541,7 @@ header small {
   content: "✓";
   font-size: 44px;
   line-height: 0.75;
-  color: #2b736264;
+  color: #b8392c66;
 }
 
 @keyframes speak {
@@ -542,7 +552,7 @@ header small {
 
 .signature {
   margin: 16px auto;
-  color: #235187;
+  color: var(--ink);
   transform: rotate(-5deg);
   font:
     italic 26px Georgia,
@@ -581,9 +591,10 @@ header small {
   width: min(275px, 100%);
   margin: auto;
   padding: 15px;
-  background: #fffef5;
+  background: #fffaf0;
   transform: rotate(-3deg);
-  box-shadow: 1px 3px 7px #192d2c38;
+  border: 2px solid var(--ink);
+  box-shadow: 4px 5px 0 var(--ink);
   animation: slide 0.55s ease-out;
 }
 
@@ -615,11 +626,13 @@ header small {
 .shreds i {
   flex: 1;
   height: 90px;
-  background: repeating-linear-gradient(white 0 8px, #adc2ba 8px 10px);
+  background: repeating-linear-gradient(#fffaf0 0 8px, var(--wall) 8px 10px);
   transform-origin: top;
   transform: rotate(9deg);
   animation: shred 0.6s ease-out;
-  box-shadow: 1px 2px 2px #192d2c40;
+  box-shadow:
+    1px 0 0 var(--ink),
+    -1px 0 0 var(--ink);
 }
 
 .shreds i:nth-child(3n) {
@@ -979,4 +992,13 @@ main.office article.form {
   main.office footer {
     padding-top: 10px;
   }
+}
+
+/* the form is printed on the same stock as the office film: a little grain, a soft sepia edge */
+main.office article.form {
+  background:
+    radial-gradient(ellipse at 50% 40%, transparent 55%, #a8a29633 100%),
+    url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .27 0 0 0 0 .22 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")
+      0 0 / 160px,
+    var(--paper);
 }

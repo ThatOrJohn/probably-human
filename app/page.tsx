@@ -33,8 +33,8 @@ function Certificate({ file }: { file: Case }) {
       : "Fictional score · Simulated case",
   ];
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="940" height="550">
-    <rect width="100%" height="100%" fill="#fff6de"/><rect x="16" y="16" width="908" height="518" fill="none" stroke="#20463a" stroke-width="4"/>
-    ${lines.map((line, i) => `<text x="470" y="${66 + i * 46}" text-anchor="middle" font-family="monospace" font-size="${i === 2 ? 34 : 19}" fill="${i === 2 ? "#ae3825" : "#20463a"}">${line}</text>`).join("")}</svg>`;
+    <rect width="100%" height="100%" fill="#f6f3ea"/><rect x="16" y="16" width="908" height="518" fill="none" stroke="#16130f" stroke-width="4"/>
+    ${lines.map((line, i) => `<text x="470" y="${66 + i * 46}" text-anchor="middle" font-family="monospace" font-size="${i === 2 ? 34 : 19}" fill="${i === 2 ? "#b8392c" : "#16130f"}">${line}</text>`).join("")}</svg>`;
   return (
     <section>
       <h2 className="verdict">
@@ -153,7 +153,7 @@ export default function Home() {
                         strokeWidth="3"
                         fill="var(--paper)"
                       >
-                        <path d="M0 12h38v37H0" fill="var(--green)" />
+                        <path d="M0 12h38v37H0" fill="var(--ink)" />
                         <path d="M31 10h12v41H31z" />
                         <path d="M43 15Q48 2 61 6l18 4q9 4 1 10L65 18l14 9q9 6 0 10 4 7-5 9-5 10-31 0Z" />
                         <path d="M79 37l-15-8m10 17-14-8" />

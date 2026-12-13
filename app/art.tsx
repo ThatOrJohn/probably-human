@@ -70,16 +70,9 @@ export function Robot() {
       <g transform="rotate(8 54 51)">
         <path d="M49 25L43 10M36 7l-7-2M55 9l6-6M32 16l-5 2" fill="none" />
         <circle cx="43" cy="8" r="5" fill="var(--red)" />
-        <rect x="8" y="42" width="90" height="23" rx="6" fill="var(--green)" />
+        <rect x="8" y="42" width="90" height="23" rx="6" fill="var(--wall)" />
         <path d="M42 76v12h21V76M43 82h19M30 93l5-6h34l6 6" />
-        <rect
-          x="16"
-          y="24"
-          width="74"
-          height="54"
-          rx="10"
-          fill="var(--green)"
-        />
+        <rect x="16" y="24" width="74" height="54" rx="10" fill="var(--wall)" />
         <rect x="16" y="24" width="67" height="54" rx="10" />
         <path
           d="M84 36l5-4m-5 10 5-4m-5 10 5-4m-5 10 5-4m-5 10 5-4m-5 10 5-4"
@@ -87,8 +80,13 @@ export function Robot() {
         />
         {[35, 64].map((x) => (
           <g key={x}>
-            <circle cx={x} cy="45" r="10" />
-            <circle cx={x - 4} cy="45" r="4" fill="currentColor" />
+            <ellipse cx={x} cy="45" rx="9" ry="11" />
+            <ellipse cx={x - 2} cy="46" rx="4.5" ry="7" fill="currentColor" />
+            <path
+              d={`M${x - 2} 46l-1-6 4 1Z`}
+              fill="var(--paper)"
+              stroke="none"
+            />
           </g>
         ))}
         <rect x="35" y="61" width="29" height="9" rx="3" />
@@ -110,7 +108,7 @@ export function Weather() {
       strokeWidth="2"
       strokeLinecap="round"
     >
-      <circle cx="13" cy="13" r="6" fill="#edbd58" />
+      <circle cx="13" cy="13" r="6" fill="#fffaf0" />
       <path d="M13 1v3M1 13h3m1-8 2 2m14-2-2 2M5 21l2-2" />
       <path
         d="M12 26a5 5 0 0 1 0-10 8 8 0 0 1 15 1 4.5 4.5 0 0 1 0 9Z"
@@ -123,9 +121,9 @@ export function Weather() {
 const drawings: Record<string, React.ReactNode> = {
   Pigeon: (
     <>
-      <path d="M39 58v10h8m6-10v10h8M62 22l15 5-14 3" fill="#e5aa44" />
+      <path d="M39 58v10h8m6-10v10h8M62 22l15 5-14 3" fill="var(--light)" />
       <path
-        fill="#98b3ac"
+        fill="var(--wall)"
         d="M6 52Q35 41 41 23a12 12 0 1 1 23 6Q76 78 17 56L4 60Z"
       />
       <circle cx="57" cy="22" r="3" fill="currentColor" />
@@ -134,7 +132,7 @@ const drawings: Record<string, React.ReactNode> = {
   ),
   "Library card": (
     <>
-      <rect x="6" y="17" width="68" height="44" rx="4" fill="#edc36e" />
+      <rect x="6" y="17" width="68" height="44" rx="4" fill="var(--light)" />
       <path d="M7 29h66M15 38h24m-24 7h17m15 8V38m5 15V38m8 15V38m5 15V38" />
     </>
   ),
@@ -150,21 +148,21 @@ const drawings: Record<string, React.ReactNode> = {
   "Seat belt buckle": (
     <g transform="rotate(20 40 36)">
       <path d="M32 45h16v25H32Z" fill="currentColor" />
-      <rect x="18" y="9" width="44" height="46" rx="6" fill="#95afa4" />
+      <rect x="18" y="9" width="44" height="46" rx="6" fill="var(--wall)" />
       <path d="M24 16h32v21H24Z" fill="var(--red)" />
       <path d="M30 44h20" />
     </g>
   ),
   "Ice cube": (
     <path
-      fill="#b9dfde"
+      fill="#fffaf0"
       d="M12 23L38 7l30 10v35L42 66 12 57ZM12 23l30 9 26-15M42 32v34M20 34v11m5-8v4"
     />
   ),
   "Steering wheel": (
     <>
       <circle cx="40" cy="36" r="30" strokeWidth="8" />
-      <path d="M12 30h56L49 43l-9 21-8-21Z" fill="var(--green)" />
+      <path d="M12 30h56L49 43l-9 21-8-21Z" fill="var(--wall)" />
       <circle cx="40" cy="36" r="8" fill="var(--paper)" />
     </>
   ),
@@ -172,7 +170,7 @@ const drawings: Record<string, React.ReactNode> = {
     <path d="M19 50a11 11 0 0 1 1-22 17 17 0 0 1 33-1 12 12 0 1 1 3 23Z" />
   ),
   Envelope: <path d="M9 16h62v42H9ZM9 16l31 25 31-25" />,
-  Water: <path fill="#a0cbcc" d="M12 40q9-6 18 0t18 0 18 0l-5 21H17Z" />,
+  Water: <path fill="var(--wall)" d="M12 40q9-6 18 0t18 0 18 0l-5 21H17Z" />,
 };
 export function Exhibit({
   name,
@@ -195,7 +193,7 @@ export function Exhibit({
       {disguised && (
         <g fill="currentColor" strokeWidth="1.8">
           <path d="M35 16l36-5-1 3-34 5Zm7-2 1-10 18-2 3 10Z" />
-          <path fill="#e56645" d="M43 10l19-2 1 4-21 3Z" />
+          <path fill="var(--red)" d="M43 10l19-2 1 4-21 3Z" />
           <path d="M41 22l29-4q2 11-7 8l-3-5q0 10-10 7l-3-6Z" />
           <path d="M63 31q-4-4-9 1l-5 1q6 6 14 0 7 6 13-1-5 2-8-1t-5 0" />
         </g>
@@ -217,17 +215,17 @@ export function Clerk({ item, count }: { item: string; count: number }) {
       >
         <path
           d="M2 134H318M5 129h310M36 128v-12h71v12M46 115l9-21h33l9 21Z"
-          fill="var(--green)"
+          fill="var(--wall)"
         />
         <g className="stamp">
           <path d="M63 94V72Q36 44 71 44t9 28v22Z" fill="var(--red)" />
         </g>
-        <path d="M113 129Q115 85 163 87T213 129Z" fill="#88aa95" />
+        <path d="M113 129Q115 85 163 87T213 129Z" fill="var(--wall)" />
         <path d="M145 92l16 33 16-34M158 97l6 13 5-14" />
         <g className="head">
           <path d="M136 44q-17-40 27-37t32 58Z" fill="currentColor" />
           <path d="M132 42q-6 57 31 55 22-2 22-22 21 0 13-16-4-6-14 1V37Z" />
-          <path d="M123 43l8-19 57 2 4 18Z" fill="var(--green)" />
+          <path d="M123 43l8-19 57 2 4 18Z" fill="var(--wall)" />
           <path d="M108 44h84" />
           <circle cx="132" cy="60" r="13" />
           <circle cx="162" cy="60" r="13" />
@@ -239,7 +237,7 @@ export function Clerk({ item, count }: { item: string; count: number }) {
           <path
             key={i}
             d={`M${228 + (i % 3) * 3} ${122 - i * 4}h54v6h-54Z`}
-            fill="#eec876"
+            fill="var(--light)"
           />
         ))}
       </svg>
