@@ -71,6 +71,7 @@ export type RecordEntry = {
 export type Case = {
   phase: Phase;
   expedited?: boolean;
+  clerkNote?: string;
   reportCount?: number;
   townKey?: Sample;
   conditions?: {
@@ -201,5 +202,5 @@ export function findings(s: Case) {
           : n < 18
             ? "The pile is now taller than the sweeper's knees."
             : "The sweeper is somewhere under them. Please stop.");
-  return { item, gag, score, verdict, patience };
+  return { item, gag: s.clerkNote ?? gag, score, verdict, patience };
 }

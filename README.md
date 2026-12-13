@@ -4,7 +4,9 @@
 
 An unnecessarily thorough investigation into whether you're human, powered by Inngest and institutional distrust.
 
-**Build plan · December 12, 2026.** The playable prototype supports both local simulations and connected Inngest cases. This is an interactive comedy for the [Inngest × CodeTV build-a-thon](https://www.inngest.com/12-days-of-workflows). The entire apparatus exists to put **one checkmark in one box**. The score is fictional. Never use it for access control.
+[**Play the live office**](https://probably-human-gamma.vercel.app/) · [How the AI clerks are evaluated](server/README.md#day-12--certificate-clerks)
+
+The playable prototype supports both local simulations and connected Inngest cases. This is an interactive comedy for the [Inngest × CodeTV build-a-thon](https://www.inngest.com/12-days-of-workflows). The entire apparatus exists to put **one checkmark in one box**. The score is fictional. Never use it for access control.
 
 ## Play locally
 
@@ -100,7 +102,7 @@ Use Next.js App Router, TypeScript, React, Inngest, a small Postgres database an
 - **Lifecycle** — Opening → awaiting answer → inspecting → stamp countdown → verified. Withdrawn, expired and robot-declared are terminal alternatives. Use conditional writes so cancellation and final stamping cannot both win. Give waits bounded timeouts and provide a restart.
 - **Weather** — Use [Open-Meteo geocoding](https://open-meteo.com/en/docs/geocoding-api) for town selection and [current conditions](https://open-meteo.com/en/docs) for temperature, precipitation, wind speed and weather code. Request Fahrenheit and mph explicitly. Cache by town, set timeouts, credit Open-Meteo and check [usage terms](https://open-meteo.com/en/terms) before launch. On outage, issue the indoor pigeon test.
 - **Personalization** — Derive findings from real in-app choices and button counts. Seed cosmetic variation by case ID so retries reproduce the certificate. No GPS, IP lookup, device fingerprinting or raw pointer trails. Send only structured evidence to the writer. Expire app records after 24 hours. Export the certificate locally with an option to omit town.
-- **Environment** — Expected variables, to be verified during scaffolding: `DATABASE_URL`, `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY`, `INNGEST_DEV=1` for the local dev server, and one key for the AI clerk's provider (not yet chosen). Fixture mode needs none of them. Keep `.env.example` in sync.
+- **Environment** — Connected office settings include `DATABASE_URL`, `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY`, `INNGEST_DEV=1` for the local dev server, and the optional Workers AI pair `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. Fixture mode needs none of them. Keep `.env.example` in sync.
 - **Guardrails** — Cap submissions and provider spend, keep keys server-side, and ship a deterministic copy fallback. Label fallback runs honestly. Add a local fixture mode that needs no paid services.
 
 ## Twelve primitives, one verification

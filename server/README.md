@@ -24,9 +24,18 @@ Run `node tests/office.mjs` while both services are up. The [smoke test](../test
 - In the [workflow](functions.ts), the honest robot ends with a deliberate non-retriable error. Its receipt is already saved. There should be no weather invocation for that run.
 - Compare the heat and current-weather runs. Look for the invoked weather function, the question checkpoint, matching answer waits, review sleep and final stamp delay. The heat case is withdrawn during the delay. Its record must still be withdrawn after the other case is verified.
 - The [case endpoint](../app/api/cases/route.ts) checks a per-tab secret and saves commands before publishing events. The test replays one hurry command and checks that only one slip is recorded. Refresh a browser tab during review to check restoration. The case expires after 24 hours and daily cleanup at 05:00 UTC removes expired records.
-- The [clerk](clerk.ts) uses an [Inngest experiment](https://www.inngest.com/docs/agent-evals/experiments) and submits a binary fidelity score with the selected experiment reference. Without a model, the separate template-check experiment only exercises the SDK. For AI runs set `OLLAMA_MODEL` to an installed local model, start Ollama on port 11434 and restart Next.js. Inspect the paperwork for the variant and submission result. Provider failures use a template and skip scoring. Inspect the Inngest dashboard separately to verify attribution.
 
-Keep the development server private. Production uses Inngest Cloud with the template clerk. Before enabling paid inference, configure a provider budget. A durable relay for abandoned requests remains open. The current handoff retries on the next client request. Restarting the in-memory Inngest dev server loses pending runs.
+## Day 12 · Certificate clerks
+
+Set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in the server environment using a [Workers AI token](https://developers.cloudflare.com/workers-ai/get-started/rest-api/). Restart Next.js. Run `node --env-file=.env.local tests/cloudflare.mjs` for two live requests with fictional evidence. Run `npm test` for offline checks including invalid output and provider timeouts.
+
+The [workflow](functions.ts) assigns either a bureaucrat or an investigator with equal probability in `certificate-clerks-v1`. The [clerk](cloudflare.ts) sends only the exhibit name, slip count and fictional verdict to Workers AI. The selected step requests at most 100 output tokens with a six-second timeout. Budget for one request per completed review under normal operation. The admission cap applies to cases, so monitor provider usage separately for retries or shared accounts.
+
+Open **Inspect the paperwork** after a verdict to see the variant and score submission. The binary `evidence-fidelity` score checks exact structured facts and the note's length and format. It does not grade humor. A failed check scores zero and keeps the original caption. A provider outage skips scoring. A valid note appears on both the page and the downloaded SVG. Compare scores by variant in Inngest Cloud using the experiment name above.
+
+Without Workers AI credentials, set `OLLAMA_MODEL` to use a local model on port 11434 or leave it unset for the separate template-check SDK demonstration.
+
+Keep the development server private. Production uses Inngest Cloud with Workers AI. A durable relay for abandoned requests remains open. The current handoff retries on the next client request. Restarting the in-memory Inngest dev server loses pending runs.
 
 ## Local verification on December 12, 2026
 

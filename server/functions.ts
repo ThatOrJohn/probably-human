@@ -1,3 +1,4 @@
+import { cloudClerk, configured } from "./cloudflare";
 import { inspections, inspectEvent, dossierEvent } from "./inspections";
 import { required, complete } from "./dossier";
 import { faithful, write } from "./clerk";
@@ -177,18 +178,31 @@ const verify = office.createFunction(
       }
       if (!evidence) return;
       const model = process.env.OLLAMA_MODEL;
-      const { result, variant, experimentRef } = await group.experiment(
-        model ? "clerk-prompts" : "template-check",
-        {
-          variants: {
-            memo: () => step.run("memo", () => write("memo", evidence, model)),
-            telegram: () =>
-              step.run("telegram", () => write("telegram", evidence, model)),
-          },
-          select: experiment.weighted({ memo: 1, telegram: 1 }),
-        },
-      );
-      const valid = faithful(result.text, evidence);
+      const { result, variant, experimentRef } = configured()
+        ? await group.experiment("certificate-clerks-v1", {
+            variants: {
+              bureaucrat: () =>
+                step.run("bureaucrat", () =>
+                  cloudClerk("bureaucrat", evidence),
+                ),
+              investigator: () =>
+                step.run("investigator", () =>
+                  cloudClerk("investigator", evidence),
+                ),
+            },
+            select: experiment.weighted({ bureaucrat: 1, investigator: 1 }),
+          })
+        : await group.experiment(model ? "clerk-prompts" : "template-check", {
+            variants: {
+              memo: () =>
+                step.run("memo", () => write("memo", evidence, model)),
+              telegram: () =>
+                step.run("telegram", () => write("telegram", evidence, model)),
+            },
+            select: experiment.weighted({ memo: 1, telegram: 1 }),
+          });
+      const note = "note" in result ? result.note : null;
+      const valid = "text" in result ? faithful(result.text, evidence) : !!note;
       const scored = await step.run("attribute-score", async () => {
         if (result.source === "Fallback") return false;
         try {
@@ -222,7 +236,13 @@ const verify = office.createFunction(
                 outcome: scored ? "Submitted" : "Unscored",
               },
             );
-            if (result.source === "Ollama")
+            if (result.source === "Cloudflare")
+              append(
+                r,
+                note ?? "Inaccurate entry rejected. Template used.",
+                note ? { clerkNote: note } : {},
+              );
+            if ("text" in result && result.source === "Ollama")
               append(
                 r,
                 valid
