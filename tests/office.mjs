@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
 import { applicant } from "./applicant.mjs";
 const a = applicant("heat"),
-  b = applicant("mild", true);
+  b = applicant();
 assert.equal((await applicant("cold").send("robot")).phase, "robot");
 await Promise.all([a.send("start"), b.send("start")]);
 assert.equal(await a.send("poll", { token: crypto.randomUUID() }), null);
@@ -15,6 +15,7 @@ assert.equal((await a.send("poll")).count, 1);
 await Promise.all(Array.from({ length: 6 }, () => a.send("hurry")));
 assert.equal((await a.send("poll")).count, 7);
 const weather = await b.until("question");
+assert.ok(["Open-Meteo", "Unavailable"].includes(weather.conditions?.source));
 console.log(weather.conditions);
 await b.send("answer", { index: 0, stationary: true });
 const expedited = await a.until("countdown");

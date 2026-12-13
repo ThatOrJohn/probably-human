@@ -37,7 +37,6 @@ export type CertificateFacts = {
   item: string;
   gag: string;
   patience: string;
-  place: string | null;
   count: number;
   simulated: boolean;
 };
@@ -186,7 +185,7 @@ export const CertificateArt = forwardRef<SVGSVGElement, CertificateFacts>(
           fontSize="15"
           fill={INK}
         >
-          {`Case #${c.id.slice(0, 8)}${c.place ? " · " + c.place : ""} · examined and stamped`}
+          {`Case #${c.id.slice(0, 8)} · examined and stamped`}
         </text>
 
         {/* EXHIBIT A, pinned in an evidence frame with a string tag */}

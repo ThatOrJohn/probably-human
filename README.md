@@ -23,7 +23,7 @@ The [form and case log](app/page.tsx) use a [local reducer and sample deck](app/
 
 Open the browser console while you play. The [narrator](app/narrator.ts) prints each case record with the workflow primitive behind it, plus staff commentary. It marks simulated records as simulated. Checked locally against a connected case on December 12, 2026.
 
-For real workflows, follow the [connected office setup and smoke test](server/README.md). The [Inngest functions](server/functions.ts) use PostgreSQL, optional current weather and a cancellable stamp delay. The verdict stays fictional. The twelve-day proof checklist below is still in progress.
+For real workflows, follow the [connected office setup and smoke test](server/README.md). The [Inngest functions](server/functions.ts) use PostgreSQL, current weather for Pueblo, Colorado and a cancellable stamp delay. The verdict stays fictional. The twelve-day proof checklist below is still in progress.
 
 Run `npm test` for the [case tests](tests/case.test.mjs), `npm run typecheck` for strict TypeScript checks and `npm run build` for a production build.
 
@@ -33,9 +33,9 @@ A first-time visitor should be able to play alone, without an account, permissio
 
 ## The first case
 
-1. **Open on a tiny form.** A slightly crooked department seal, an original “I'm not a robot” checkbox and a small “Weather office: Round Rock, TX · Change” control. Clearly label the default as a sample town. Changing town is optional. Beneath the checkbox, a small-print link: “Actually, I am a robot.” It must work before anything is fetched (see Day 2). No landing-page pitch or technical dashboard.
+1. **Open on a tiny form.** A slightly crooked department seal, an original “I'm not a robot” checkbox and a fixed “Weather office · Pueblo, CO” label. The local simulation offers labeled weather samples instead. Beneath the checkbox, a small-print link: “Actually, I am a robot.” It must work before anything is fetched (see Day 2). No landing-page pitch or technical dashboard.
 2. **Click the box.** A check appears, then a clerk reaches through a slot and confiscates it. “We'll be the judge of that.” The form unfolds into a cutaway of a busy government office. A case number prints. A weather balloon goes up through the ceiling.
-3. **Ask one ridiculous question.** Use current conditions for the selected town. Give the visitor three or four illustrated choices, each with a distinct consequence. No wrong answers. Keep a conspicuous, working **Hurry up** button available while the office works.
+3. **Ask one ridiculous question.** Use current conditions at the Pueblo office. Give the visitor three or four illustrated choices, each with a distinct consequence. No wrong answers. Keep a conspicuous, working **Hurry up** button available while the office works.
 4. **Investigate the answer.** Paperwork travels between desks. The chosen object appears as evidence. Every press of Hurry up adds a slip to the clerk's desk. A burst earns one expedited review and a finding of impatience. Doing nothing is “suspiciously patient.”
 5. **Allow a change of heart.** During a short, visible countdown, “Withdraw application” stops the stamp. The clerk quietly shreds the paperwork. Offer a fresh attempt.
 6. **Return the checkmark.** A huge stamp hits the desk. The office folds back into the original form with its tiny checked box. Leave a personalized, downloadable certificate, **Try again**, and a discreet **Inspect the paperwork** link. It opens an in-app view of the case's real activity records, because Inngest dashboard run pages require a login that visitors and judges don't have. A link to the dashboard run can appear for the owner during the live demo.
@@ -44,7 +44,7 @@ A first-time visitor should be able to play alone, without an account, permissio
 
 Illustrative weather and copy for a fixture, not a live reading.
 
-> **Round Rock · 104°F**\
+> **Pueblo · 104°F**\
 > Select something you'd willingly touch after three hours in a parking lot.
 >
 > Steering wheel · Metal slide · Black seat belt buckle · Ice cube
@@ -69,7 +69,7 @@ The alternate ice-cube answer should visibly change the gag. The clerk opens an 
 | Cold | Defrost the windshield. Library card, mitten, hot breath | Tiny clerk scrapes a frosted window |
 | Mild or unavailable | Select every square containing a pigeon. The pigeon moves once. | It steals the checkmark and gets sworn in as a witness |
 
-Start with cold and pigeon, the branches live December weather will actually produce, plus heat as a labeled sample case for the demo. Give the pigeon a stationary, keyboard-friendly equivalent. For live conditions use a documented precedence and thresholds, e.g. precipitation first, then heat ≥95°F, cold ≤32°F, wind ≥20 mph, otherwise mild. Offer labeled sample cases so a judge can always try another branch. Never present simulated weather as live.
+Start with cold and pigeon, the branches live December weather will actually produce, plus heat as a labeled sample case for the demo. Give the pigeon a stationary, keyboard-friendly equivalent. For live conditions use a documented precedence and thresholds, e.g. precipitation first, then heat ≥95°F, cold ≤32°F, wind ≥20 mph, otherwise mild. Offer labeled sample cases in local simulation so a judge can always try another branch. Never present simulated weather as live.
 
 ## Visual direction
 
@@ -96,12 +96,12 @@ The scene is drawn in code on a canvas ([app/office/scene.ts](app/office/scene.t
 
 Use Next.js App Router, TypeScript, React, Inngest, a small Postgres database and Vercel. These are starting choices. Keep one repo, one app and a server-only integration layer. Use npm and commit the lockfile. Avoid extra infrastructure until the playable loop needs it.
 
-- **Case state** — Store an opaque case ID, owner session, phase, town, weather snapshot and source, challenge ID, validated answer ID, hurry count, verdict, expiry and version. Append ordered public activity records with stable deduplication keys. Keep internal traces and secrets private.
+- **Case state** — Store an opaque case ID, owner session, phase, weather snapshot and source, challenge ID, validated answer ID, hurry count, verdict, expiry and version. Append ordered public activity records with stable deduplication keys. Keep internal traces and secrets private.
 - **Browser** — Start with a fixture adapter and a typed scene reducer. Swap in short polling for new records by sequence number while a case is active. Stop at terminal states. Refresh restores the current scene without replaying submissions. Consider Inngest Realtime only if polling hurts the animation.
 - **Commands** — Start, answer, hurry and withdraw through server routes. Validate ownership and legal transitions. Use idempotent writes and stable event IDs. Persist choices before signaling the workflow. Reconcile early answers and early batch completion from stored state so a missed event cannot strand a case.
 - **Lifecycle** — Opening → awaiting answer → inspecting → stamp countdown → verified. Withdrawn, expired and robot-declared are terminal alternatives. Use conditional writes so cancellation and final stamping cannot both win. Give waits bounded timeouts and provide a restart.
-- **Weather** — Use [Open-Meteo geocoding](https://open-meteo.com/en/docs/geocoding-api) for town selection and [current conditions](https://open-meteo.com/en/docs) for temperature, precipitation, wind speed and weather code. Request Fahrenheit and mph explicitly. Cache by town, set timeouts, credit Open-Meteo and check [usage terms](https://open-meteo.com/en/terms) before launch. On outage, issue the indoor pigeon test.
-- **Personalization** — Derive findings from real in-app choices and button counts. Seed cosmetic variation by case ID so retries reproduce the certificate. No GPS, IP lookup, device fingerprinting or raw pointer trails. Send only structured evidence to the writer. Expire app records after 24 hours. Export the certificate locally with an option to omit town.
+- **Weather** — Use [Open-Meteo current conditions](https://open-meteo.com/en/docs) for temperature, precipitation, wind speed and weather code. Request Fahrenheit and mph explicitly. Cache the office reading for ten minutes, set timeouts, credit Open-Meteo and check [usage terms](https://open-meteo.com/en/terms) before launch. On outage, issue the indoor pigeon test.
+- **Personalization** — Derive findings from real in-app choices and button counts. Seed cosmetic variation by case ID so retries reproduce the certificate. No GPS, IP lookup, device fingerprinting or raw pointer trails. Send only structured evidence to the writer. Expire app records after 24 hours. Export the certificate locally without location details.
 - **Environment** — Connected office settings include `DATABASE_URL`, `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY`, `INNGEST_DEV=1` for the local dev server, and the optional Workers AI pair `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. Fixture mode needs none of them. Keep `.env.example` in sync.
 - **Guardrails** — Cap submissions and provider spend, keep keys server-side, and ship a deterministic copy fallback. Label fallback runs honestly. Add a local fixture mode that needs no paid services.
 
@@ -117,7 +117,7 @@ Use cooperating Inngest functions. The table is a proposed proof plan. Check eac
 | 4 | Wait for event | Wait for the answer correlated to this case. | Answer in one of two tabs. Only that case proceeds. |
 | 5 | Sleep and cancel | Sleep before stamping. Cancel the pending run on a matching withdrawal. | Withdraw mid-countdown. No certificate appears later. |
 | 6 | Concurrency keys | Allow one inspection at a time per case, with different cases progressing independently. | Compare overlapping cases and serialized inspections within each. |
-| 7 | Throttling | Limit starts of outbound weather jobs across towns. | Run a bounded cache-miss burst and inspect start times. |
+| 7 | Throttling | Limit starts of outbound weather jobs across cases. | Run a bounded cache-miss burst and inspect start times. |
 | 8 | Debounce | Collapse a burst of Hurry up events by case into one escalation after a quiet interval. Keep the raw count. | Seven presses, seven slips, one escalation. |
 | 9 | Fan-out | Dispatch separate evidence checks for answer, weather context, patience and paperwork. | One case produces four independently traceable jobs. |
 | 10 | Priority | Give a debounced expedited review higher priority than ordinary pending jobs at the same inspection desk. | Queue work behind a busy desk and show actual start order. No preemption assumed. |

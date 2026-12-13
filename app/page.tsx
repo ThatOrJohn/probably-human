@@ -9,14 +9,11 @@ import { Stage } from "./office/stage";
 import { CertificateArt } from "./certificate";
 import { samples, findings, type Case, type Sample } from "./case";
 
+const weatherOffice = "Pueblo, CO";
+
 function Certificate({ file }: { file: Case }) {
-  const [omit, setOmit] = useState(false);
   const { item, gag, score, verdict, patience } = findings(file);
-  const town = samples[file.townKey ?? file.sample].town;
   const art = useRef<SVGSVGElement>(null);
-  const place = omit
-    ? null
-    : (file.conditions ? file.conditions.source : "Sample town") + " · " + town;
   return (
     <section>
       <h2 className="verdict">
@@ -33,16 +30,6 @@ function Certificate({ file }: { file: Case }) {
         Fictional score · Valid for 24 hours or until suspicious behavior
         resumes.
       </small>
-      <p>
-        <label>
-          <input
-            type="checkbox"
-            checked={omit}
-            onChange={(e) => setOmit(e.target.checked)}
-          />{" "}
-          Omit town from certificate
-        </label>
-      </p>
       <a
         download={`certificate-${file.id}.svg`}
         href="#certificate"
@@ -68,7 +55,6 @@ function Certificate({ file }: { file: Case }) {
           item={item}
           gag={gag}
           patience={patience}
-          place={place}
           count={file.count}
           simulated={!connected}
         />
@@ -78,7 +64,7 @@ function Certificate({ file }: { file: Case }) {
 }
 
 export default function Home() {
-  const { file, dispatch, error, live, setLive } = useOffice();
+  const { file, dispatch, error } = useOffice();
   useNarrator(file, connected);
   const [now, setNow] = useState(0);
   const [editing, edit] = useState(false);
@@ -178,31 +164,23 @@ export default function Home() {
                     <div className="weather">
                       <Weather />
                       <div>
-                        <small>
-                          Weather office · {live ? "Current" : "Sample"}
-                        </small>
-                        {weather.town}
+                        <small>Weather office</small>
+                        {connected
+                          ? weatherOffice
+                          : `Sample · ${weather.label} · ${weather.temp}°F`}
                       </div>
-                      <button
-                        className="link"
-                        aria-expanded={editing}
-                        onClick={() => edit(!editing)}
-                      >
-                        {editing ? "Close" : "Change"}
-                      </button>
+                      {!connected && (
+                        <button
+                          className="link"
+                          aria-expanded={editing}
+                          onClick={() => edit(!editing)}
+                        >
+                          {editing ? "Close" : "Change"}
+                        </button>
+                      )}
                     </div>
-                    {editing && (
-                      <section aria-label="Weather cases">
-                        {connected && (
-                          <label>
-                            <input
-                              type="checkbox"
-                              checked={live}
-                              onChange={(e) => setLive(e.target.checked)}
-                            />{" "}
-                            Use current weather from Open-Meteo
-                          </label>
-                        )}
+                    {!connected && editing && (
+                      <section aria-label="Weather samples">
                         {(Object.keys(samples) as Sample[]).map((key) => (
                           <button
                             key={key}
@@ -216,14 +194,7 @@ export default function Home() {
                               edit(false);
                             }}
                           >
-                            {live
-                              ? samples[key].town
-                              : samples[key].label +
-                                " · " +
-                                samples[key].town +
-                                " · " +
-                                samples[key].temp +
-                                "°F"}
+                            {samples[key].label} · {samples[key].temp}°F
                           </button>
                         ))}
                       </section>
@@ -284,7 +255,7 @@ export default function Home() {
                   <small>
                     {file.conditions ? (
                       <>
-                        {samples[file.townKey ?? sample].town} ·{" "}
+                        {weatherOffice} ·{" "}
                         {file.conditions.source === "Unavailable" ? (
                           "Weather unavailable · Indoor test"
                         ) : (
@@ -296,7 +267,7 @@ export default function Home() {
                       </>
                     ) : (
                       <>
-                        Sample · {weather.town} · {weather.temp}°F
+                        Sample · {weather.label} · {weather.temp}°F
                       </>
                     )}
                   </small>

@@ -9,7 +9,6 @@ type Action = Command & { at: number };
 export function useOffice() {
   const [file, setFile] = useState(fresh());
   const [error, setError] = useState("");
-  const [live, setLive] = useState(false);
   const active = useRef<Session | null>(null);
   const queue = useRef(Promise.resolve());
   const send = useCallback(
@@ -18,8 +17,6 @@ export function useOffice() {
         ...command,
         ...session,
         key: crypto.randomUUID(),
-        sample: file.townKey ?? file.sample,
-        live,
       });
       queue.current = queue.current.then(async () => {
         if (active.current !== session) return;
@@ -33,7 +30,7 @@ export function useOffice() {
           if (res.status === 429 && active.current === session) {
             active.current = null;
             sessionStorage.removeItem(storageKey);
-            setFile(fresh(file.sample));
+            setFile(fresh());
             setError(
               "The office is at capacity. Try again in " +
                 Math.ceil(Number(res.headers.get("Retry-After")) / 60) +
@@ -49,7 +46,6 @@ export function useOffice() {
             );
           const next: Case = await res.json();
           if (active.current !== session) return;
-          if (next.townKey) setLive(true);
           setFile(next);
           setError("");
         } catch (err) {
@@ -61,7 +57,7 @@ export function useOffice() {
       });
       return queue.current;
     },
-    [file.sample, file.townKey, live],
+    [],
   );
 
   useEffect(() => {
@@ -105,14 +101,11 @@ export function useOffice() {
     if (action.type === "reset") {
       sessionStorage.removeItem(storageKey);
       active.current = null;
-      setFile(fresh(file.townKey ?? file.sample));
+      setFile(fresh());
       setError("");
       return;
     }
-    if (action.type === "sample") {
-      setFile(fresh(action.sample));
-      return;
-    }
+    if (action.type === "sample") return;
     if (action.type === "start" || action.type === "robot") {
       if (active.current) return;
       active.current = { id: crypto.randomUUID(), token: crypto.randomUUID() };
@@ -121,5 +114,5 @@ export function useOffice() {
     }
     if (active.current) send(active.current, action);
   }
-  return { file, dispatch, error, live, setLive };
+  return { file, dispatch, error };
 }

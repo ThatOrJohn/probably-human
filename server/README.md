@@ -15,7 +15,7 @@ npm run dev -- --hostname 127.0.0.1 --port 4489
 npm run office
 ```
 
-Open [the office](http://127.0.0.1:4489) and [local Inngest runs](http://127.0.0.1:8288/runs). The default town uses sample weather. Under **Change**, enable current conditions for Round Rock, Duluth or Phoenix. The [weather desk](weather.ts) requests [Open-Meteo current conditions](https://open-meteo.com/en/docs) with a ten-minute cache. At 95°F or above the desk issues heat, at 32°F or below cold, otherwise pigeon. An unavailable reading issues the indoor pigeon test. Wind and rain are recorded for future challenges.
+Open [the office](http://127.0.0.1:4489) and [local Inngest runs](http://127.0.0.1:8288/runs). Checking the box requests weather for Pueblo, Colorado. The office never requests the visitor’s location. The [weather desk](weather.ts) requests [Open-Meteo current conditions](https://open-meteo.com/en/docs) with a ten-minute cache. At 95°F or above the desk issues heat, at 32°F or below cold, otherwise pigeon. An unavailable reading issues the indoor pigeon test. Wind and rain are recorded for future challenges.
 
 ## Reproduce a run
 
@@ -50,7 +50,7 @@ Run the following from the repository root with the local servers running. Each 
 | Day | Implementation and reproduction | Observation |
 | --- | --- | --- |
 | [6](https://github.com/inngest/12-days-of-workflows/tree/main/days/06-one-user-per-lane) | [Inspection worker](inspections.ts) uses case ID as its concurrency key. Run `node tests/office.mjs` and compare the inspect runs for the two cases. | Both files progressed independently. Inngest limits active inspection steps to one per case. |
-| [7](https://github.com/inngest/12-days-of-workflows/tree/main/days/07-respect-rate-limits) | [Weather desk](functions.ts) permits one new start per two seconds plus one burst slot. Run `node tests/weather.mjs` for four requests across three towns. | Worker starts at 0, 442, 2092 and 4037 ms. These are job starts, including possible cache hits. |
+| [7](https://github.com/inngest/12-days-of-workflows/tree/main/days/07-respect-rate-limits) | [Weather desk](functions.ts) permits one new start per two seconds plus one burst slot. Run `node tests/weather.mjs` for four cases at the same office. | Worker starts at 0, 442, 2092 and 4037 ms. These are job starts, including possible cache hits. |
 | [8](https://github.com/inngest/12-days-of-workflows/tree/main/days/08-wait-for-quiet) | [Expedite](inspections.ts) waits two quiet seconds, bounded by six seconds. Run `node tests/office.mjs`. | Seven distinct slips and a duplicate request produced seven recorded presses and one priority review. |
 | [9](https://github.com/inngest/12-days-of-workflows/tree/main/days/09-send-to-everyone) | [Dispatch](functions.ts) sends four individually identified jobs. Inspect the paperwork after the same test. | Answer, weather, paperwork and patience each reported once per case. |
 | [10](https://github.com/inngest/12-days-of-workflows/tree/main/days/10-paid-users-first) | Run `node --env-file=.env.local tests/priority.mjs`. It locks only its temporary case while jobs queue on the [same worker](inspections.ts). | Answer started first. Expedite overtook patience, weather and paperwork. Ordinary job order can vary. |

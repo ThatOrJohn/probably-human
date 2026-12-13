@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 const url = "http://127.0.0.1:4489/api/cases";
 const uuid = () => crypto.randomUUID();
-export function applicant(sample, live = false) {
+export function applicant(sample) {
   const id = uuid(),
     token = uuid();
   async function send(type, extra = {}) {
@@ -12,8 +12,7 @@ export function applicant(sample, live = false) {
         type,
         id,
         token,
-        sample,
-        live,
+        ...(sample === undefined ? {} : { sample, live: false }),
         key: uuid(),
         ...extra,
       }),
@@ -27,7 +26,7 @@ export function applicant(sample, live = false) {
     for (let i = 0; i < 80; i++) {
       const file = await send("poll");
       if (file.phase === phase) {
-        console.log(sample, phase, file.conditions?.source ?? "sample");
+        console.log(sample ?? "Pueblo", phase, file.conditions?.source ?? "sample");
         return file;
       }
       await sleep(500);

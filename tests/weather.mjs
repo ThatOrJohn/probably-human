@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { applicant } from "./applicant.mjs";
 
-const desks = ["heat", "cold", "mild", "cold"].map((town) => applicant(town, true));
+const desks = Array.from({ length: 4 }, () => applicant());
 await Promise.all(desks.map((client) => client.send("start")));
 const starts = await Promise.all(
   desks.map(async (client) => {

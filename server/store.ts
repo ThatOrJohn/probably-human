@@ -49,7 +49,7 @@ export async function create(
     file: {
       ...fresh(sample),
       id,
-      ...(live && !robot ? { townKey: sample } : {}),
+      ...(!live && !robot ? { useSample: true } : {}),
     },
     keys: [],
     pending: ["started"],

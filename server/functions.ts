@@ -7,7 +7,6 @@ import { experiment, NonRetriableError } from "inngest";
 import { office } from "./client";
 import { append, change, purge } from "./store";
 import { observe } from "./weather";
-import type { Sample } from "../app/case";
 
 const weather = office.createFunction(
   {
@@ -16,13 +15,13 @@ const weather = office.createFunction(
     retries: 1,
     triggers: [],
   },
-  async ({ event, step, attempt }) => {
+  async ({ step, attempt }) => {
     return step.run("observe", async () => {
       const timing = { started: Date.now(), attempt: attempt + 1 };
       try {
         return {
           ...timing,
-          conditions: await observe((event.data as { town: Sample }).town),
+          conditions: await observe(),
         };
       } catch (error) {
         if (!attempt) throw error;
@@ -59,11 +58,11 @@ const verify = office.createFunction(
     if (entry.phase === "robot")
       throw new NonRetriableError("Honest robot receipt issued");
     if (entry.phase !== "opening") return;
-    const reading = entry.townKey
+    const reading = !entry.useSample
       ? await step
           .invoke("weather-desk", {
             function: weather,
-            data: { town: entry.townKey },
+            data: {},
             timeout: "20s",
           })
           .catch(() => ({

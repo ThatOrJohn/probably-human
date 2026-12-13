@@ -1,6 +1,5 @@
 export const samples = {
   mild: {
-    town: "Round Rock, TX",
     temp: 67,
     label: "Mild",
     prompt: "Select every square containing a pigeon.",
@@ -12,7 +11,6 @@ export const samples = {
     ],
   },
   cold: {
-    town: "Duluth, MN",
     temp: 18,
     label: "Cold",
     prompt: "What will you use to defrost the windshield?",
@@ -21,7 +19,7 @@ export const samples = {
         "Library card",
         "The frost is gone. Your copy of War and Peace is still overdue.",
       ],
-      ["Mitten", "One mitten soaked. One tiny patch of Minnesota now visible."],
+      ["Mitten", "One mitten soaked. One tiny patch of windshield now visible."],
       [
         "Hot breath",
         "You have successfully frosted the inside of the windshield.",
@@ -29,7 +27,6 @@ export const samples = {
     ],
   },
   heat: {
-    town: "Phoenix, AZ",
     temp: 104,
     label: "Heat",
     prompt: "What would you touch after three hours in a parking lot?",
@@ -73,7 +70,7 @@ export type Case = {
   expedited?: boolean;
   clerkNote?: string;
   reportCount?: number;
-  townKey?: Sample;
+  useSample?: boolean;
   conditions?: {
     source: "Open-Meteo" | "Unavailable";
     temp?: number;

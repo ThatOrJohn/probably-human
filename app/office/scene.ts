@@ -224,7 +224,7 @@ export const roster = (s: Shot): Tag[] => {
       610,
       414,
       on.meteorology,
-      "checking the weather sample",
+      "checking the weather",
       "asleep",
       "fan-out · concurrency",
       desk("weather"),

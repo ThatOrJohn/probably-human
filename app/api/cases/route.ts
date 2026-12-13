@@ -14,7 +14,7 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== "object") return invalid();
   const { id, token, key, type, index, stationary, live } = body;
-  const sample: Sample = body.sample;
+  const sample: Sample = live === false ? body.sample : "mild";
   if (
     ![id, token, key].every((v) => typeof v === "string" && uuid.test(v)) ||
     !["start", "robot", "poll", "answer", "hurry", "withdraw"].includes(type)
@@ -28,7 +28,7 @@ export async function POST(request: Request) {
       id,
       owner,
       sample,
-      live === true,
+      live !== false,
       type === "robot",
     );
     if (retry)

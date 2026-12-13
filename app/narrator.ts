@@ -39,7 +39,7 @@ function gloss({ action, primitive }: RecordEntry): Gloss | null {
   if (primitive === "Invoke · Throttle")
     return {
       day: "Days 3 + 7 · Invoke, throttle",
-      what: "The weather desk ran as its own invoked function, with its own retries, rate-limited across towns.",
+      what: "The weather desk ran as its own invoked function, with its own retries, rate-limited across cases.",
       aside: "The weather balloon has returned. It looks shaken.",
     };
   if (primitive === "Wait for event")
