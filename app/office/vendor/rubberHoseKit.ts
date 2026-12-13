@@ -97,7 +97,7 @@ export const filmPrint = (c: Ctx, env: Env, seed: number) => {
   c.save();
   c.globalCompositeOperation = "multiply"; c.fillStyle = "#ecdfc6"; c.fillRect(0, 0, W, H);                 // a warm silver print
   const g = grainTile(env), pat = c.createPattern(g.canvas as CanvasImageSource, "repeat")!;
-  c.globalCompositeOperation = "overlay"; c.globalAlpha = 0.34; c.setTransform(1, 0, 0, 1, Math.floor(r() * 256 * env.scale), Math.floor(r() * 256 * env.scale)); c.fillStyle = pat; c.fillRect(-256 * env.scale, -256 * env.scale, (W + 512) * env.scale, (H + 512) * env.scale);
+  c.globalCompositeOperation = "overlay"; c.globalAlpha = 0.115; c.setTransform(1, 0, 0, 1, Math.floor(r() * 256 * env.scale), Math.floor(r() * 256 * env.scale)); c.fillStyle = pat; c.fillRect(-256 * env.scale, -256 * env.scale, (W + 512) * env.scale, (H + 512) * env.scale);
   c.setTransform(env.scale, 0, 0, env.scale, 0, 0); c.globalAlpha = 1;
   c.globalCompositeOperation = "source-over"; c.fillStyle = `rgba(20,14,8,${(0.02 + r() * 0.05).toFixed(3)})`; c.fillRect(0, 0, W, H); // the lamp flickers
   // dust on the print: black flecks (dirt on the positive) and white ones (dirt on the negative)

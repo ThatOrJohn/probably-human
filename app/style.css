@@ -669,7 +669,7 @@ main.office {
   height: 100svh;
   min-height: 0;
   padding: 0 0 0 24px;
-  background: #0b0907;
+  background: radial-gradient(ellipse at 44% 50%, #30251c, #100d0a 78%);
 }
 /* the form scrolls on its own, so the picture never moves when the form grows */
 .panel {
@@ -710,57 +710,92 @@ main.office:after {
   height: auto;
   aspect-ratio: 16 / 9;
 }
-/* Gary's lines: a speech balloon in the sky above the roof, tail pointing down at him */
+/* Title card and dialogue track */
+.marquee {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin: 0 5px 14px;
+  color: #fff1d6;
+  font: 700 clamp(36px, 4vw, 66px)/1 "Barlow Condensed", sans-serif;
+  letter-spacing: 0.025em;
+  text-transform: uppercase;
+  text-shadow: 2px 3px #982f25;
+}
+.marquee:before, .marquee:after {
+  content: "";
+  flex: 1;
+  height: 7px;
+  border-block: 1px solid #ae936f;
+}
+.marquee span:before, .marquee span:after {
+  content: "✦";
+  font: 0.52em Georgia, serif;
+  vertical-align: 20%;
+  color: #dc5b43;
+  text-shadow: none;
+  margin: 0 0.6em;
+}
 .inspector {
-  position: absolute;
-  top: 3%;
-  right: 3%;
-  width: min(25%, 300px);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: #16130f;
-  font: inherit;
-  text-align: center;
-  cursor: pointer;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 14px;
+  width: calc(100% - 10px);
+  margin: 16px auto 0;
+  padding: 12px 0;
+  border-block: 1px solid #64513b;
+  color: #fff1d6;
+}
+.gary {
+  width: 78px;
+  flex: none;
+  border-radius: 50%;
+  outline: 1px solid #d4b787;
+}
+.gary-head {
+  transform-origin: 50px 62px;
+}
+.inspector:is(:hover, :focus-visible) .gary-head {
+  transform: rotate(-10deg);
+}
+.inspector small, .more {
+  color: #f17b60;
+  font: 500 12px/1.5 "IBM Plex Mono", monospace;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+}
+.more {
+  flex: none;
+  margin-left: auto;
+  padding: 5px 10px;
+  color: #eddbbc;
+  border: 1px solid #856f53;
+  border-radius: 4px;
+}
+.inspector:is(:hover, :focus-visible) .more {
+  background: #eddbbc;
+  color: var(--ink);
 }
 .bubble {
   display: block;
-  position: relative;
-  padding: 12px 16px;
-  border: 3px solid #16130f;
-  border-radius: 46% / 40%;
-  background: #f6f3ea;
-  font:
-    700 clamp(13px, 1.25vw, 19px) / 1.2 "Barlow Condensed",
-    sans-serif;
-  letter-spacing: 0.3px;
-  text-wrap: balance;
+  font: 700 clamp(20px, 1.8vw, 28px)/1.1 "Barlow Condensed", sans-serif;
+  transform-origin: left;
   animation: speak 0.22s ease-out;
 }
-.bubble:after {
-  content: "";
-  position: absolute;
-  left: 30%;
-  bottom: -16px;
-  width: 18px;
-  height: 18px;
-  background: inherit;
-  border: solid #16130f;
-  border-width: 0 3px 3px 0;
-  transform: skew(-25deg) rotate(45deg);
-}
-.inspector small {
-  display: block;
-  margin-top: 18px;
-  color: #ecdfc6;
-  font-size: 11px;
-  letter-spacing: 2px;
-  text-transform: uppercase;
-}
-@keyframes speak {
-  from {
-    transform: scale(0.88) rotate(-3deg);
+@media (min-width: 1101px) {
+  .theatre {
+    margin: auto;
+    padding: 18px 0;
+    max-width: max(720px, calc((100svh - 235px) * 16 / 9));
+  }
+  .panel {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+  }
+  .panel .form {
+    margin-block: auto;
   }
 }
 main.office article.form {
@@ -791,22 +826,42 @@ main.office article.form {
     width: min(530px, 100%);
   }
 }
-/* narrow: the camera follows the active desk; Gary speaks under the picture */
 @media (max-width: 720px) {
+  .marquee {
+    font-size: 7.2vw;
+    gap: 4px;
+    margin-bottom: 6px;
+  }
   .inspector {
-    position: static;
-    width: 100%;
-    margin-top: 10px;
+    gap: 9px;
+    margin-top: 6px;
+    padding: 7px 0;
+    min-height: 74px;
+  }
+  .gary {
+    width: 48px;
   }
   .bubble {
-    border-radius: 18px;
-    font-size: 16px;
+    font-size: 17px;
   }
-  .bubble:after {
-    display: none;
+  .inspector small, .more {
+    font-size: 10px;
+    letter-spacing: 1px;
   }
-  .inspector small {
-    margin-top: 6px;
+  .more {
+    padding: 3px 5px;
+  }
+  main.office {
+    gap: 14px;
+  }
+  main.office .content {
+    padding: 14px 0;
+  }
+  main.office header {
+    padding-bottom: 12px;
+  }
+  main.office article.form {
+    padding-top: 18px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1061,4 +1116,77 @@ main.office article.form {
 }
 .support {
   margin: 28px 0 20px;
+}
+
+.objection {
+  color: #8e2b20;
+  font-size: 15px;
+  min-height: 2.8em;
+  text-wrap: balance;
+}
+.decoy {
+  transform-origin: center;
+  animation: speak 0.2s ease-out;
+}
+.rain {
+  animation: drizzle 0.45s steps(4) infinite;
+}
+@keyframes drizzle {
+  to { transform: translateY(8px); opacity: 0; }
+}
+
+/* Keep the reply and controls close to the evidence on shorter screens. */
+@media (max-width: 720px) {
+  .form:has(.choices, .testimony) header {
+    padding-bottom: 7px;
+  }
+  .form:has(.choices, .testimony) header small,
+  .form:has(.choices, .testimony) br {
+    display: none;
+  }
+  .form:has(.choices, .testimony) h1 {
+    font-size: min(5vw, 26px);
+    margin: 0;
+  }
+  .form:has(.choices, .testimony) .seal {
+    width: 10%;
+  }
+  .choices svg {
+    width: 55%;
+  }
+  .choices button {
+    padding-block: 5px;
+  }
+  .choices {
+    margin-bottom: 10px;
+  }
+  .objection {
+    font-size: 14px;
+  }
+}
+@media (min-width: 721px) and (max-width: 1100px) {
+  .theatre {
+    max-width: 760px;
+  }
+}
+@media (min-width: 1101px) and (max-height: 760px) {
+  .panel {
+    padding-block: 12px 22px;
+  }
+  .choices svg {
+    width: 58%;
+  }
+  .choices button {
+    padding-block: 6px;
+  }
+  .theatre {
+    padding-block: 8px;
+  }
+  .inspector {
+    padding: 7px 0;
+    margin-top: 8px;
+  }
+  .gary {
+    width: 62px;
+  }
 }

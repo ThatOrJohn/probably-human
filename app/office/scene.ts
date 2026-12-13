@@ -2661,7 +2661,7 @@ export const draw = (ctx: Ctx, env: Env, shot: Shot) => {
   if (spots.length) {
     // the lights come down over a third of a second when the phase changes
     const k = shot.still ? 1 : Math.min(1, shot.t / 0.35);
-    dimOutside(ctx, env, spots, 0.6 * k);
+    dimOutside(ctx, env, spots, 0.29 * k);
   }
   ctx.setTransform(env.scale, 0, 0, env.scale, 0, 0);
   filmPrint(ctx, env, shot.still ? 0 : shot.frame % 24);

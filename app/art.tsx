@@ -172,12 +172,54 @@ const drawings: Record<string, React.ReactNode> = {
   Envelope: <path d="M9 16h62v42H9ZM9 16l31 25 31-25" />,
   Water: <path fill="var(--wall)" d="M12 40q9-6 18 0t18 0 18 0l-5 21H17Z" />,
 };
+// The same four beats as each clerk objection, even if a different tile is tapped.
+function Decoy({ name, step }: { name: string; step: number }) {
+  if (name === "Envelope" && step >= 2)
+    return (
+      <>
+        <path fill="var(--wall)" d="M9 30L40 6L71 30V63H9Z" />
+        {step >= 3 && (
+          <g transform="rotate(-6 40 35)">
+            <path fill="var(--paper)" d="M16 7H64V54H16Z" />
+            {step === 3 ? (
+              <path d="M23 16h21m-21 7h33m-33 7h30m-30 7h18" />
+            ) : (
+              <text x="40" y="31" textAnchor="middle" fontFamily="Barlow Condensed"
+                fontSize="21" fontWeight="700" stroke="none" fill="var(--red)">COO!</text>
+            )}
+          </g>
+        )}
+        <path fill="var(--light)" d="M9 30L40 48L71 30V63H9Z" />
+        <path fill="var(--paper)" d="M9 63L40 43L71 63Z" />
+      </>
+    );
+  if (name === "Cloud" && step >= 2)
+    return (
+      <g transform={step >= 3 ? "translate(0 -10)" : undefined}>
+        {drawings.Cloud}
+        <path d="M56 35l17 4-17 4Z" fill="#e9bb6d" />
+        <circle cx="49" cy="32" r="2" fill="currentColor" />
+        <path d="M18 41q10-9 19-6q-4 11-19 6Z" fill="var(--wall)" />
+        {step >= 3 && <path className="rain" d="M15 55l-3 6m14-6-3 6m14-6-3 6m14-6-3 6m14-6-3 6" />}
+        {step === 4 && <path fill="var(--red)" d="M23 63h34l-4 16H27ZM20 63h40" />}
+      </g>
+    );
+  return (
+    <>
+      {drawings[name]}
+      <path stroke="var(--red)" strokeWidth="6" d="M50 12l20 20m0-20L50 32" />
+    </>
+  );
+}
+
 export function Exhibit({
   name,
   disguised = false,
+  reaction = 0,
 }: {
   name: string;
   disguised?: boolean;
+  reaction?: number;
 }) {
   return (
     <svg
@@ -189,7 +231,11 @@ export function Exhibit({
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      {drawings[name]}
+      {reaction ? (
+        <g className="decoy" key={reaction}>
+          <Decoy name={name} step={reaction} />
+        </g>
+      ) : drawings[name]}
       {disguised && (
         <g fill="currentColor" strokeWidth="1.8">
           <path d="M35 16l36-5-1 3-34 5Zm7-2 1-10 18-2 3 10Z" />

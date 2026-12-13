@@ -84,13 +84,17 @@ export default function Home() {
   useNarrator(file, connected);
   const [now, setNow] = useState(0);
   const [editing, edit] = useState(false);
-  const [notice, tell] = useState("");
+  const [objection, objectTo] = useState<{
+    tile: number;
+    step: number;
+    line: string;
+  } | null>(null);
   const mistakes = useRef({ Cloud: 0, Envelope: 0 });
   const { phase, id, count, sample, deadline, moved, answer } = file;
   const weather = samples[sample];
   const start = (type: "robot" | "start") => {
     edit(false);
-    tell("");
+    objectTo(null);
     mistakes.current = { Cloud: 0, Envelope: 0 };
     dispatch({
       type,
@@ -119,6 +123,7 @@ export default function Home() {
   return (
     <main className="office">
       <div className="theatre">
+        <div className="marquee"><span>Probably Human</span></div>
         <Stage file={file} connected={connected} now={now} />
         <Inspector
           key={phase + "-" + count + moved + sample}
@@ -132,7 +137,7 @@ export default function Home() {
             <div>
               <small>Form DHV–01</small>
               <h1>
-                Department of
+                Department of{" "}
                 <br />
                 Human Verification
               </h1>
@@ -325,10 +330,11 @@ export default function Home() {
                         if (sample === "mild" && i !== pigeon) {
                           const object = name === "Cloud" ? "Cloud" : "Envelope";
                           const lines = objections[object];
-                          tell(lines[mistakes.current[object]++ % lines.length]);
+                          const step = mistakes.current[object]++ % lines.length;
+                          objectTo({ tile: i, step, line: lines[step] });
                           return;
                         }
-                        tell("");
+                        objectTo(null);
                         dispatch({
                           type: "answer",
                           index: sample === "mild" ? 0 : i,
@@ -342,14 +348,15 @@ export default function Home() {
                     >
                       <Exhibit
                         name={name}
+                        reaction={objection?.tile === i ? objection.step + 1 : 0}
                         disguised={moved && name === "Pigeon"}
                       />
                       {name}
                     </button>
                   ))}
                 </div>
-                <div role="status">
-                  {notice ||
+                <div className="objection" role="status">
+                  {objection?.line ||
                     (moved
                       ? "The witness has fled. Select the pigeon again."
                       : "")}
