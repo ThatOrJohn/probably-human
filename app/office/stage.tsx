@@ -191,8 +191,11 @@ export function Stage({
       onScreen = true,
       stopped = false;
     const fit = () => {
+      // follow the action only on a phone-width screen (the same 720px breakpoint as style.css).
+      // A laptop window between 1101 and 1223px puts the stage under 720px beside the form, and
+      // should still show the whole office.
       const r = wrap.getBoundingClientRect(),
-        isNarrow = r.width < 720,
+        isNarrow = matchMedia("(max-width: 720px)").matches,
         cssW = isNarrow ? r.width * ZOOM : r.width;
       setNarrow(isNarrow);
       const scale = Math.min(
