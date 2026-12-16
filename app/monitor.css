@@ -499,6 +499,8 @@ main.office.monitoring {
 }
 .scope-title a {
   color: var(--cyan);
+  /* on a narrow phone the link moves to its own line rather than splitting after "Local" */
+  white-space: nowrap;
 }
 .scope-status {
   display: flex;
