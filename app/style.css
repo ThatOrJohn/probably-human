@@ -702,7 +702,9 @@ main.office:after {
   position: relative;
   container-type: inline-size;
   width: 100%;
-  transition: transform 0.8s cubic-bezier(0.6, 0, 0.3, 1);
+  transition:
+    transform 0.8s cubic-bezier(0.6, 0, 0.3, 1),
+    width 0.8s cubic-bezier(0.6, 0, 0.3, 1);
 }
 /* the holder reserves the picture's space before the script makes the canvas */
 .camera .film,

@@ -15,18 +15,41 @@ import { draw, H, roster, W, type Desk, type Shot, type Tag } from "./scene";
 
 const FPS = 12;
 const desks: Desk[] = ["answer", "weather", "patience", "paperwork"];
-// where the camera looks on a narrow screen, by phase (building coordinates)
-const focus = (phase: Case["phase"]): [number, number] =>
-  phase === "opening"
-    ? [700, 150]
-    : phase === "review"
-      ? [1060, 380]
-      : phase === "countdown" || phase === "verified"
-        ? [1000, 900]
-        : phase === "withdrawn"
-          ? [1380, 900]
-          : [440, 640];
+// What the camera keeps in view on a narrow screen: the stations at work, in building coordinates
+// [x0, y0, x1, y1]. It zooms in as far as that box allows, up to ZOOM, so nobody on the clock is
+// cut off at the sides.
+type Box = [number, number, number, number];
 const ZOOM = 2.5;
+const RECEPTION: Box = [110, 500, 800, 800];
+const SWEEPER: Box = [1180, 500, 1560, 800];
+const frameFor = (s: Shot): Box => {
+  const p = s.phase;
+  const boxes: Box[] =
+    p === "opening"
+      ? [
+          [110, 0, 900, 500], // weather desk, the balloon going up
+          ...(s.t < 1.6 ? [RECEPTION] : []), // reception confiscating the checkmark
+        ]
+      : p === "review"
+        ? [
+            [150, 220, 1490, 560], // the four inspectors
+            ...(s.expedited ? [[1480, 300, 1660, 560] as Box] : []), // Gary in a temper
+            ...(s.reports.length ? [[600, 500, 900, 790] as Box] : []), // filing
+          ]
+        : p === "countdown" || p === "verified"
+          ? [[280, 780, 1320, 1080]] // the stamp vault: winch crew, stamp, holder
+          : p === "withdrawn"
+            ? [[1180, 800, 1660, 1080]] // the shredder
+            : [RECEPTION];
+  // a hurry slip brings the sweeper on, wherever the case is
+  if (p !== "expired" && s.hurryAge < 3) boxes.push(SWEEPER);
+  return boxes.reduce((a, b) => [
+    Math.min(a[0], b[0]),
+    Math.min(a[1], b[1]),
+    Math.max(a[2], b[2]),
+    Math.max(a[3], b[3]),
+  ]);
+};
 
 // Where a Shot gets drawn: in a worker when the browser can hand it the canvas, else on the page.
 type Painter = {
@@ -192,6 +215,8 @@ export function Stage({
       stopped = false;
     const fit = () => {
       // follow the action only on a phone-width screen (the same 720px breakpoint as style.css).
+      // The canvas is drawn for the closest zoom, so zooming out to fit a wide scene never
+      // needs a redraw at a new size.
       // A laptop window between 1101 and 1223px puts the stage under 720px beside the form, and
       // should still show the whole office.
       const r = wrap.getBoundingClientRect(),
@@ -255,17 +280,20 @@ export function Stage({
       });
   });
 
-  const [fx, fy] = focus(file.phase);
+  const shot = shotFor(0, at);
+  const [x0, y0, x1, y1] = frameFor(shot);
+  // the stage has the building's 16:9 shape, so one zoom fits the box both ways
+  const zoom = Math.max(1, Math.min(ZOOM, W / (x1 - x0), H / (y1 - y0)));
   // translate percentages are of the zoomed camera itself; keep the view inside the building
   const off = (c: number, size: number) =>
-    Math.max(-(1 - 1 / ZOOM), Math.min(0, -c / size + 1 / (2 * ZOOM))) * 100;
+    Math.max(-(1 - 1 / zoom), Math.min(0, -c / size + 1 / (2 * zoom))) * 100;
   const pan = narrow
     ? {
-        transform: `translate(${off(fx, W).toFixed(2)}%, ${off(fy, H).toFixed(2)}%)`,
-        width: ZOOM * 100 + "%",
+        transform: `translate(${off((x0 + x1) / 2, W).toFixed(2)}%, ${off((y0 + y1) / 2, H).toFixed(2)}%)`,
+        width: (zoom * 100).toFixed(2) + "%",
       }
     : undefined;
-  const tags = roster(shotFor(0, at));
+  const tags = roster(shot);
   return (
     <>
       <div className={"stage" + (narrow ? " narrow" : "")} ref={box}>
